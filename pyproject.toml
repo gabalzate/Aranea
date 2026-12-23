@@ -1,0 +1,12 @@
+[project]
+name = "aranea"
+version = "0.1.0"
+description = "ARANEA: minimal platform for company, product, formula and process data with tenant isolation."
+requires-python = ">=3.14"
+dependencies = [
+    "django>=5.2",
+    "psycopg[binary]>=3.2",
+]
+
+[tool.uv]
+package = false

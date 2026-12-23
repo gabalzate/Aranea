@@ -1,0 +1,12 @@
+# Virtual environment managed by uv
+.venv/
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment configuration
+.env
+
+# Collected static files
+staticfiles/
