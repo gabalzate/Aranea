@@ -2,8 +2,8 @@
 
 Minimal platform slice: a company registers its data, and every company's
 data is isolated from every other company's. This repository contains the
-base (T1) and the accounts app with tenant isolation (T2): product, formula
-and process screens (T3) come next as the `productos` app.
+base (T1), the accounts app with tenant isolation (T2) and the product,
+formula and process screens (T3) in the `productos` app.
 
 ## Stack
 
@@ -133,3 +133,32 @@ another company, so a company can only ever reach its own data. The
 `productos` app reuses this by declaring `objects = TenantManager()` on each
 model with a non-null `empresa` FK and routing all queries through
 `for_user()` — no per-app isolation code needed.
+
+## Products, formulas and process screens
+
+Logged-in company users manage their products under `/productos/`:
+
+- **Product list** (`/productos/`): the company's own products only, each
+  linking to the product's draft version page. The home page links here.
+- **New product** (`/productos/new/`): name, food or drink category and
+  commercial goal, validated on the server. Creating a product also creates
+  its first draft `Version` (number 1, today's date, state `borrador`) in the
+  same transaction.
+- **Edit product** (`/productos/<id>/edit/`).
+- **Draft version page** (`/productos/<id>/`): the working screen for one
+  product's formula and process. It manages ingredients (add, edit, remove;
+  name required, quantity, unit, supplier and a maquila checkbox optional),
+  ordered process steps (add, edit, remove, move up and move down; positions
+  always stay consecutive) and, per step, parameters (add, edit, remove; a
+  value can be marked missing). A step executed by a third party (maquila)
+  with a missing parameter is highlighted as pending. Saving keeps the
+  version in `borrador`; nothing here freezes a version or runs an analysis.
+
+Every URL carries only opaque identifiers (primary keys) and every view
+resolves its records through `objects.for_user(request.user)`, so a URL of
+one company returns 404 for a user of another; anonymous users are
+redirected to the login page. Every mutation is a POST that redirects back
+to its screen; an invalid form re-renders with errors and saves nothing.
+The draft page's mutation forms post through HTMX (served locally) and
+update the page without a reload, but every form also works as a plain
+HTML form.

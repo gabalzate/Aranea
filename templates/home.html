@@ -3,6 +3,7 @@
   {% if user.is_authenticated %}
     <h1>Welcome, {{ user.empresa.nombre }}</h1>
     <p>Category: {{ user.empresa.categoria }}</p>
+    <p><a href="{% url 'producto_list' %}">Manage your products</a></p>
   {% else %}
     <h1>ARANEA</h1>
     <p>Log in to manage your company's products, formulas and processes.</p>

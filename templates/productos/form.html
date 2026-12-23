@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>{{ heading }}</h1>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {{ form.as_p }}
+    <button type="submit">Save</button>
+    {% if producto %}
+      <a href="{% url 'version_detail' producto.pk %}">Cancel</a>
+    {% else %}
+      <a href="{% url 'producto_list' %}">Cancel</a>
+    {% endif %}
+  </form>
+{% endblock %}
