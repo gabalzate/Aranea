@@ -1,0 +1,39 @@
+# Plataforma mínima: empresa, producto, fórmula y proceso
+
+First runnable slice of ARANEA: the owner registers a company, a product, a
+draft version, its ingredients and its process steps, and every company's data
+is isolated from every other company's.
+
+## Specs
+
+- **S1** (source: user request, 2026-12-23) The user asked: «La plataforma debe tener la opción de meter la empresa y los datos.»
+- **S2** (source: user decision, 2026-12-23) The chosen route: «Plataforma mínima primero. Levantar la regla de no código. Decidir solo datos de empresa, producto, fórmula, proceso y aislamiento entre empresas, y construir esas pantallas para que introduzcas tu caso real. El resto se define mientras la usas.»
+- **S3** (source: `docs/plan-trabajo.md`, Fase A) The slice covers units UA.2, UA.3 and UA.4: a project that starts locally, company accounts with tenant isolation, and the screens for product, formula and process.
+- **S4** (source: `docs/ontologia.md` §3.1) Fields come from the ontology classes `Empresa`, `Producto`, `Version`, `Ingrediente`, `Operacion` and `Parametro`:
+  - `Empresa`: nombre, categoría.
+  - `Producto`: nombre, categoría de alimento o bebida, objetivo comercial.
+  - `Version`: número, estado (`borrador` | `congelada` | `archivada`), fecha, versión de origen, cambios.
+  - `Ingrediente`: nombre, cantidad, unidad, proveedor, es de maquila. Cantidad, unidad and proveedor are optional.
+  - `Operacion`: tipo, orden, parámetros, ejecutada por tercero, datos aproximados.
+  - `Parametro`: nombre, unidad, valor, and whether it is missing.
+- **S5** (source: `docs/plan-desarrollo.md` §4.2 #4 and `docs/plan-implementacion.md` Step 2.2 #2) «Every Level-3 model includes a non-null `empresa` FK and uses a tenant-scoped QuerySet manager». Company B cannot read, search or export any record of Company A.
+- **S6** (source: `docs/plan-desarrollo.md` §4.1) Stack: Django modular monolith, HTMX, PostgreSQL with pgvector.
+
+Out of scope for this slice (tracked in `docs/plan-trabajo.md`): company signup
+and the approval queue (U2.2), the cancellation lifecycle (U2.2), analysis,
+diagnosis, ontology screens.
+
+## Tasks
+
+| ID | Spec | Route | Commit |
+| --- | --- | --- | --- |
+| T1 | S3, S6 | Writer: repository, Django project with HTMX, local PostgreSQL with pgvector, migrations, test environment, page inicial | pending |
+| T2 | S3, S4 (Empresa, Usuario), S5 | Writer: `cuentas` app (Empresa, Usuario), login, tenant-scoped manager, isolation tests; DatosCol creates companies and users in the Django admin | pending |
+| T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer: `productos` app and HTMX screens for product, draft version, ingredients and ordered process steps with maquila marks and missing parameters | pending |
+
+## Log
+
+- **L1** (2026-12-23) User: «Pero no necesitamos tener la plataforma para empezar a ahcerlo? La plataforma debe tener la opción de meter la empresa y los datos. Porque necesitamos eso antes de hacer el código?»
+- **L2** (2026-12-23) User selected «Plataforma mínima primero» over «Definición recortada» and «Como está el plan».
+- **L3** (2026-12-23) Evidence: local environment has Python 3.14.10, uv 0.13.6, PostgreSQL 18.7, Docker 29.10.1 and git 2.56.1. The project folder was not a Git repository.
+- **L4** (2026-12-23) Decision by the parent: company signup and approval stay out of this slice; DatosCol creates companies and users in the Django admin until U2.2.
