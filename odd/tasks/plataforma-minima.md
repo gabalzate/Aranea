@@ -27,9 +27,10 @@ diagnosis, ontology screens.
 
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S3, S6 | Writer: repository, Django project with HTMX, local PostgreSQL with pgvector, migrations, test environment, page inicial | pending |
-| T2 | S3, S4 (Empresa, Usuario), S5 | Writer: `cuentas` app (Empresa, Usuario), login, tenant-scoped manager, isolation tests; DatosCol creates companies and users in the Django admin | pending |
-| T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer: `productos` app and HTMX screens for product, draft version, ingredients and ordered process steps with maquila marks and missing parameters | pending |
+| T1 | S3, S6 | Writer: repository, Django project with HTMX, local PostgreSQL with pgvector, migrations, test environment, page inicial | 868248a |
+| T2 | S3, S4 (Empresa, Usuario), S5 | Writer: `cuentas` app (Empresa, Usuario), login, tenant-scoped manager, isolation tests; DatosCol creates companies and users in the Django admin | 868248a |
+| T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer, part 1: `productos` models with non-null `empresa` FK, `TenantManager`, parent-empresa validation, renumbering helper, migration, model-level isolation tests | pending |
+| T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | pending |
 
 ## Log
 
@@ -37,3 +38,6 @@ diagnosis, ontology screens.
 - **L2** (2026-12-23) User selected «Plataforma mínima primero» over «Definición recortada» and «Como está el plan».
 - **L3** (2026-12-23) Evidence: local environment has Python 3.14.10, uv 0.13.6, PostgreSQL 18.7, Docker 29.10.1 and git 2.56.1. The project folder was not a Git repository.
 - **L4** (2026-12-23) Decision by the parent: company signup and approval stay out of this slice; DatosCol creates companies and users in the Django admin until U2.2.
+- **L5** (2026-12-23) Independent verification of T1/T2 found: `createsuperuser` failed on the non-null empresa FK; insecure development fallbacks for the signing key and DEBUG applied outside development; the admin was not scoped for non-superuser staff. All three were fixed and pinned with tests (31 tests).
+- **L6** (2026-12-23) Decision by the parent: DatosCol staff users belong to an operator company record; the custom `createsuperuser` command requires it by name. pgvector is not installed on the development machine and is not required by this slice.
+- **L7** (2026-12-23) Evidence: two attempts to hand task T3 to a writer in one piece ended without a report and without changes. The task was split into models (part 1) and screens (part 2); part 1 completed with 46 tests passing in the full suite.

@@ -106,6 +106,7 @@ INSTALLED_APPS = [
     # cuentas comes first so its custom `createsuperuser` shadows the one
     # from django.contrib.auth (earlier apps win command-name clashes).
     "cuentas.apps.CuentasConfig",
+    "productos.apps.ProductosConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
