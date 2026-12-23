@@ -11,6 +11,7 @@ class ProductoForm(forms.ModelForm):
     class Meta:
         model = Producto
         fields = ["nombre", "categoria", "objetivo"]
+        labels = {"categoria": "Categoría"}
 
 
 class IngredienteForm(forms.ModelForm):
@@ -22,11 +23,20 @@ class IngredienteForm(forms.ModelForm):
 
 
 class OperacionForm(forms.ModelForm):
-    """A process step; the position is managed with move up / move down."""
+    """A process step: short type plus optional free description (spec S9).
+
+    The position is managed with move up / move down, not with this form.
+    """
 
     class Meta:
         model = Operacion
-        fields = ["tipo", "ejecutada_por_tercero", "datos_aproximados"]
+        fields = [
+            "tipo",
+            "descripcion",
+            "ejecutada_por_tercero",
+            "datos_aproximados",
+        ]
+        labels = {"descripcion": "Descripción"}
 
 
 class ParametroForm(forms.ModelForm):

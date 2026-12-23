@@ -155,4 +155,9 @@ STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# Internationalization: the user-facing interface is Spanish only (spec
+# S8). With no LocaleMiddleware, Django's own texts (form errors, admin,
+# the login error) follow this language.
+LANGUAGE_CODE = "es"
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"

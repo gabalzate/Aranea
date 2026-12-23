@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -14,13 +14,21 @@
       <span>{{ user.empresa.nombre }}</span>
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
-        <button type="submit">Log out</button>
+        <button type="submit">Cerrar sesión</button>
       </form>
     {% else %}
-      <a href="{% url 'login' %}">Log in</a>
+      <a href="{% url 'login' %}">Iniciar sesión</a>
     {% endif %}
   </header>
   <main>
+    {# Confirmation and error messages, above the page content (spec S7) #}
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
     {% block content %}{% endblock %}
   </main>
 </body>

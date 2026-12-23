@@ -148,11 +148,13 @@ Logged-in company users manage their products under `/productos/`:
 - **Draft version page** (`/productos/<id>/`): the working screen for one
   product's formula and process. It manages ingredients (add, edit, remove;
   name required, quantity, unit, supplier and a maquila checkbox optional),
-  ordered process steps (add, edit, remove, move up and move down; positions
-  always stay consecutive) and, per step, parameters (add, edit, remove; a
-  value can be marked missing). A step executed by a third party (maquila)
-  with a missing parameter is highlighted as pending. Saving keeps the
-  version in `borrador`; nothing here freezes a version or runs an analysis.
+  ordered process steps (add, edit, remove, move up and move down; a step
+  has a short type plus an optional free description shown under the type;
+  positions always stay consecutive) and, per step, parameters (add, edit,
+  remove; a value can be marked missing). A step executed by a third party
+  (maquila) with a missing parameter is highlighted as pending. Saving keeps
+  the version in `borrador`; nothing here freezes a version or runs an
+  analysis.
 
 Every URL carries only opaque identifiers (primary keys) and every view
 resolves its records through `objects.for_user(request.user)`, so a URL of
@@ -162,3 +164,11 @@ to its screen; an invalid form re-renders with errors and saves nothing.
 The draft page's mutation forms post through HTMX (served locally) and
 update the page without a reload, but every form also works as a plain
 HTML form.
+
+The user-facing interface is Spanish only: labels, buttons, page titles,
+empty states and messages. Every successful mutation confirms what was
+saved with a message from Django's messages framework («Producto creado:
+…», «Ingrediente añadido: agua», «Paso movido abajo»), shown above the
+page content on full pages and inside the `#draft` fragment after an HTMX
+swap. A rejected form shows a short Spanish "not saved" line besides the
+per-field errors, and saves nothing.

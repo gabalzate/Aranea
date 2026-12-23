@@ -1,68 +1,80 @@
 {% comment %}
   Draft version page content. It is also the HTMX fragment: the mutation
   forms below post through HTMX and replace this whole #draft element.
+  When it is swapped in on its own (is_fragment), the message list is
+  rendered here so the user sees the confirmation after the swap (spec S7).
 {% endcomment %}
 <div id="draft">
+  {% if is_fragment and messages %}
+    <ul class="messages">
+      {% for message in messages %}
+        <li{% if message.tags %} class="{{ message.tags }}"{% endif %}>{{ message }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
   <h1>{{ producto.nombre }}</h1>
-  <p>Category: {{ producto.categoria }} — Commercial goal: {{ producto.objetivo }}</p>
-  <p>Draft version {{ version.numero }} of {{ version.fecha }}</p>
-  <p><a href="{% url 'producto_edit' producto.pk %}">Edit product</a></p>
+  <p>Categoría: {{ producto.categoria }} — Objetivo comercial: {{ producto.objetivo }}</p>
+  <p>Versión borrador {{ version.numero }} del {{ version.fecha }}</p>
+  <p><a href="{% url 'producto_edit' producto.pk %}">Editar producto</a></p>
 
   <section id="ingredientes">
-    <h2>Ingredients</h2>
+    <h2>Ingredientes</h2>
     {% if ingredientes %}
       <ul>
         {% for ingrediente in ingredientes %}
           <li>
             {{ ingrediente.nombre }}
             {% if ingrediente.cantidad is not None %} — {{ ingrediente.cantidad }} {{ ingrediente.unidad }}{% endif %}
-            {% if ingrediente.proveedor %} — supplier: {{ ingrediente.proveedor }}{% endif %}
+            {% if ingrediente.proveedor %} — proveedor: {{ ingrediente.proveedor }}{% endif %}
             {% if ingrediente.es_de_maquila %} — maquila{% endif %}
-            <a href="{% url 'ingrediente_edit' ingrediente.pk %}">Edit</a>
+            <a href="{% url 'ingrediente_edit' ingrediente.pk %}">Editar</a>
             <form method="post" action="{% url 'ingrediente_delete' ingrediente.pk %}"
                   hx-post="{% url 'ingrediente_delete' ingrediente.pk %}"
                   hx-target="#draft" hx-swap="outerHTML"
-                  hx-confirm="Remove this ingredient?">
+                  hx-confirm="¿Eliminar este ingrediente?">
               {% csrf_token %}
-              <button type="submit">Remove</button>
+              <button type="submit">Eliminar</button>
             </form>
           </li>
         {% endfor %}
       </ul>
     {% else %}
-      <p>No ingredients yet.</p>
+      <p>Aún no hay ingredientes.</p>
     {% endif %}
     <form method="post" action="{% url 'ingrediente_create' producto.pk %}"
           hx-post="{% url 'ingrediente_create' producto.pk %}"
           hx-target="#draft" hx-swap="outerHTML">
       {% csrf_token %}
       {{ ingrediente_form.as_p }}
-      <button type="submit">Add ingredient</button>
+      <button type="submit">Añadir ingrediente</button>
     </form>
   </section>
 
   <section id="operaciones">
-    <h2>Process steps</h2>
+    <h2>Pasos del proceso</h2>
     {% for operacion, parametro_form, pendiente in pasos %}
       <div class="operacion">
-        <h3>Step {{ operacion.orden }}: {{ operacion.tipo }}</h3>
+        <h3>Paso {{ operacion.orden }}: {{ operacion.tipo }}</h3>
+        {% if operacion.descripcion %}
+          <p class="descripcion">{{ operacion.descripcion|linebreaksbr }}</p>
+        {% endif %}
         <p>
-          {% if operacion.ejecutada_por_tercero %}Executed by a third party (maquila).{% endif %}
-          {% if operacion.datos_aproximados %}Approximate data.{% endif %}
-          {% if pendiente %}<strong>Pending</strong> (missing parameter on a maquila step){% endif %}
+          {% if operacion.ejecutada_por_tercero %}Ejecutada por un tercero (maquila).{% endif %}
+          {% if operacion.datos_aproximados %}Datos aproximados.{% endif %}
+          {% if pendiente %}<strong>Pendiente</strong> (falta un parámetro en un paso de maquila){% endif %}
         </p>
         <ul>
           {% for parametro in operacion.parametros.all %}
             <li>
               {{ parametro.nombre }} ({{ parametro.unidad }}):
-              {% if parametro.faltante %}missing{% elif parametro.valor %}{{ parametro.valor }}{% else %}&mdash;{% endif %}
-              <a href="{% url 'parametro_edit' parametro.pk %}">Edit</a>
+              {% if parametro.faltante %}faltante{% elif parametro.valor %}{{ parametro.valor }}{% else %}&mdash;{% endif %}
+              <a href="{% url 'parametro_edit' parametro.pk %}">Editar</a>
               <form method="post" action="{% url 'parametro_delete' parametro.pk %}"
                     hx-post="{% url 'parametro_delete' parametro.pk %}"
                     hx-target="#draft" hx-swap="outerHTML"
-                    hx-confirm="Remove this parameter?">
+                    hx-confirm="¿Eliminar este parámetro?">
                 {% csrf_token %}
-                <button type="submit">Remove</button>
+                <button type="submit">Eliminar</button>
               </form>
             </li>
           {% endfor %}
@@ -72,40 +84,40 @@
               hx-target="#draft" hx-swap="outerHTML">
           {% csrf_token %}
           {{ parametro_form.as_p }}
-          <button type="submit">Add parameter</button>
+          <button type="submit">Añadir parámetro</button>
         </form>
         <p>
           <form method="post" action="{% url 'operacion_move' operacion.pk 'up' %}"
                 hx-post="{% url 'operacion_move' operacion.pk 'up' %}"
                 hx-target="#draft" hx-swap="outerHTML">
             {% csrf_token %}
-            <button type="submit">Move up</button>
+            <button type="submit">Subir</button>
           </form>
           <form method="post" action="{% url 'operacion_move' operacion.pk 'down' %}"
                 hx-post="{% url 'operacion_move' operacion.pk 'down' %}"
                 hx-target="#draft" hx-swap="outerHTML">
             {% csrf_token %}
-            <button type="submit">Move down</button>
+            <button type="submit">Bajar</button>
           </form>
-          <a href="{% url 'operacion_edit' operacion.pk %}">Edit step</a>
+          <a href="{% url 'operacion_edit' operacion.pk %}">Editar paso</a>
           <form method="post" action="{% url 'operacion_delete' operacion.pk %}"
                 hx-post="{% url 'operacion_delete' operacion.pk %}"
                 hx-target="#draft" hx-swap="outerHTML"
-                hx-confirm="Remove this step?">
+                hx-confirm="¿Eliminar este paso?">
             {% csrf_token %}
-            <button type="submit">Remove step</button>
+            <button type="submit">Eliminar paso</button>
           </form>
         </p>
       </div>
     {% empty %}
-      <p>No process steps yet.</p>
+      <p>Aún no hay pasos.</p>
     {% endfor %}
     <form method="post" action="{% url 'operacion_create' producto.pk %}"
           hx-post="{% url 'operacion_create' producto.pk %}"
           hx-target="#draft" hx-swap="outerHTML">
       {% csrf_token %}
       {{ operacion_form.as_p }}
-      <button type="submit">Add step</button>
+      <button type="submit">Añadir paso</button>
     </form>
   </section>
 </div>

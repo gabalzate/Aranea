@@ -18,6 +18,9 @@ is isolated from every other company's.
   - `Parametro`: nombre, unidad, valor, and whether it is missing.
 - **S5** (source: `docs/plan-desarrollo.md` §4.2 #4 and `docs/plan-implementacion.md` Step 2.2 #2) «Every Level-3 model includes a non-null `empresa` FK and uses a tenant-scoped QuerySet manager». Company B cannot read, search or export any record of Company A.
 - **S6** (source: `docs/plan-desarrollo.md` §4.1) Stack: Django modular monolith, HTMX, PostgreSQL with pgvector.
+- **S7** (source: user feedback after the first real case, 2026-12-23) The user reported: «faltan indicadores de que se han hecho las cosas bien». After every successful save the user sees a confirmation of what was saved; after a rejected form, the reason is shown next to the fields.
+- **S8** (source: `docs/plan-desarrollo.md` §3.9 «Español únicamente», confirmed by the first real case) Every label, button, message and page title the user reads is in Spanish.
+- **S9** (source: first real case, product Kafir, 2026-12-23) The owner wrote the whole description of the step in the field meant for a short operation type. A process step has two fields: a short type (for example «fermentación») and a free description.
 
 Out of scope for this slice (tracked in `docs/plan-trabajo.md`): company signup
 and the approval queue (U2.2), the cancellation lifecycle (U2.2), analysis,
@@ -30,7 +33,8 @@ diagnosis, ontology screens.
 | T1 | S3, S6 | Writer: repository, Django project with HTMX, local PostgreSQL with pgvector, migrations, test environment, page inicial | 868248a |
 | T2 | S3, S4 (Empresa, Usuario), S5 | Writer: `cuentas` app (Empresa, Usuario), login, tenant-scoped manager, isolation tests; DatosCol creates companies and users in the Django admin | 868248a |
 | T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer, part 1: `productos` models with non-null `empresa` FK, `TenantManager`, parent-empresa validation, renumbering helper, migration, model-level isolation tests | 4161017 |
-| T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | b5f97df, fix pending in the next commit |
+| T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | b5f97df, c3f5877 |
+| T4 | S7, S8, S9 | Writer: confirmation messages after every successful mutation, Spanish interface, description field on process steps | pending |
 
 ## Log
 
@@ -43,3 +47,4 @@ diagnosis, ontology screens.
 - **L7** (2026-12-23) Evidence: two attempts to hand task T3 to a writer in one piece ended without a report and without changes. The task was split into models (part 1) and screens (part 2); part 1 completed with 46 tests passing in the full suite.
 - **L8** (2026-12-23) Independent verification of T3 found that moving a step mutated on a GET request, contradicting the documented POST-only contract. Fixed with `require_POST` and a regression test; the full suite passes with 74 tests. Not protected by design: `queryset.update()` and `bulk_create()` bypass the parent-empresa check in `save()`; no view uses them.
 - **L9** (2026-12-23) Native review of commit 868248a started (lineage `review-7d84de2c65f6a31c`) but stopped: no model is configured for the `review-risk` reviewer in the agent model routing configuration.
+- **L10** (2026-12-23) User loaded the first real case in the browser (company Test1, product Kafir, 2 ingredients, 1 step) and reported: «me hace falta interfaz gráfica, pero se que llegará a su momento. También faltan indicadores de que se han hecho las cosas bien». Decision by the parent: visual design is deferred to its own later unit; confirmation messages, Spanish labels and the step description are done now.

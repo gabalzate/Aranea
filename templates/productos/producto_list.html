@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>Products</h1>
-  <p><a href="{% url 'producto_create' %}">New product</a></p>
+  <h1>Productos</h1>
+  <p><a href="{% url 'producto_create' %}">Nuevo producto</a></p>
   {% if productos %}
     <ul>
       {% for producto in productos %}
@@ -12,6 +12,6 @@
       {% endfor %}
     </ul>
   {% else %}
-    <p>No products yet.</p>
+    <p>Aún no hay productos.</p>
   {% endif %}
 {% endblock %}

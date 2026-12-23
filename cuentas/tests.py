@@ -83,7 +83,9 @@ class LoginLogoutTests(TestCase):
             reverse("login"), {"username": "alfa", "password": "wrong"}
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Please enter a correct username and password")
+        self.assertContains(
+            response, "Por favor, introduzca un nombre de usuario y clave correctos."
+        )
 
     def test_logout_ends_the_session(self):
         self.client.force_login(Usuario.objects.get(username="alfa"))

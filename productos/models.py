@@ -149,14 +149,17 @@ class Ingrediente(models.Model):
 
 
 class Operacion(models.Model):
-    """A step of the transformation process of a version (spec S4).
+    """A step of the transformation process of a version (spec S4, S9).
 
+    `tipo` is a short operation type (for example "fermentación") and
+    `descripcion` is the optional free description of the step (spec S9).
     `orden` is the position of the step among the version's operations.
     `ejecutada_por_tercero` marks the maquila steps; `datos_aproximados`
     marks steps whose parameters come from a bibliographic estimate.
     """
 
     tipo = models.TextField()
+    descripcion = models.TextField(blank=True)
     orden = models.PositiveIntegerField()
     ejecutada_por_tercero = models.BooleanField(default=False)
     datos_aproximados = models.BooleanField(default=False)

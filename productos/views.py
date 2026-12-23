@@ -7,10 +7,16 @@ back to the draft page after a successful post; an invalid form re-renders
 the page with errors and saves nothing. The draft page's mutation forms
 post through HTMX and replace the #draft element; HTMX requests receive
 the draft fragment only, while plain requests receive the full page.
+
+Every successful mutation shows a Spanish confirmation message through
+the Django messages framework, and a rejected form shows a short "not
+saved" line (spec S7). The fragment response carries the message inside
+#draft so the user sees it after the HTMX swap.
 """
 
 from datetime import date
 
+from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.db.models import Max
@@ -25,6 +31,11 @@ from productos.forms import (
     ProductoForm,
 )
 from productos.models import Ingrediente, Operacion, Parametro, Producto, Version
+
+
+#: Shown as an error message when a form is rejected (spec S7): the data
+#: was not saved, and the per-field errors explain why.
+_NOT_SAVED = "Los datos no se guardaron: revisa los errores del formulario."
 
 
 def _draft_version(producto):
@@ -59,6 +70,7 @@ def _render_draft(
             operacion.parametros.filter(faltante=True).exists()
         )
         pasos.append((operacion, form, pendiente))
+    is_fragment = request.headers.get("HX-Request") == "true"
     context = {
         "producto": producto,
         "version": version,
@@ -66,11 +78,12 @@ def _render_draft(
         "pasos": pasos,
         "ingrediente_form": ingrediente_form or IngredienteForm(),
         "operacion_form": operacion_form or OperacionForm(),
+        # The fragment renders on its own and must show the messages
+        # itself; on the full page base.html already showed them.
+        "is_fragment": is_fragment,
     }
     template = (
-        "productos/draft.html"
-        if request.headers.get("HX-Request") == "true"
-        else "productos/version_detail.html"
+        "productos/draft.html" if is_fragment else "productos/version_detail.html"
     )
     return render(request, template, context)
 
@@ -99,13 +112,15 @@ def producto_create(request):
                     producto=producto,
                     empresa=producto.empresa,
                 )
+            messages.success(request, f"Producto creado: {producto.nombre}")
             return redirect("version_detail", pk=producto.pk)
+        messages.error(request, _NOT_SAVED)
     else:
         form = ProductoForm()
     return render(
         request,
         "productos/form.html",
-        {"form": form, "heading": "New product", "producto": None},
+        {"form": form, "heading": "Nuevo producto", "producto": None},
     )
 
 
@@ -117,13 +132,15 @@ def producto_edit(request, pk):
         form = ProductoForm(request.POST, instance=producto)
         if form.is_valid():
             form.save()
+            messages.success(request, f"Producto editado: {producto.nombre}")
             return redirect("version_detail", pk=producto.pk)
+        messages.error(request, _NOT_SAVED)
     else:
         form = ProductoForm(instance=producto)
     return render(
         request,
         "productos/form.html",
-        {"form": form, "heading": "Edit product", "producto": producto},
+        {"form": form, "heading": "Editar producto", "producto": producto},
     )
 
 
@@ -145,7 +162,11 @@ def ingrediente_create(request, pk):
             ingrediente.version = _draft_version(producto)
             ingrediente.empresa = producto.empresa
             ingrediente.save()
+            messages.success(
+                request, f"Ingrediente añadido: {ingrediente.nombre}"
+            )
             return redirect("version_detail", pk=pk)
+        messages.error(request, _NOT_SAVED)
         return _render_draft(request, producto, ingrediente_form=form)
     return redirect("version_detail", pk=pk)
 
@@ -161,13 +182,17 @@ def ingrediente_edit(request, pk):
         form = IngredienteForm(request.POST, instance=ingrediente)
         if form.is_valid():
             form.save()
+            messages.success(
+                request, f"Ingrediente editado: {ingrediente.nombre}"
+            )
             return redirect("version_detail", pk=producto.pk)
+        messages.error(request, _NOT_SAVED)
     else:
         form = IngredienteForm(instance=ingrediente)
     return render(
         request,
         "productos/form.html",
-        {"form": form, "heading": "Edit ingredient", "producto": producto},
+        {"form": form, "heading": "Editar ingrediente", "producto": producto},
     )
 
 
@@ -179,6 +204,9 @@ def ingrediente_delete(request, pk):
     )
     producto_pk = ingrediente.version.producto_id
     if request.method == "POST":
+        messages.success(
+            request, f"Ingrediente eliminado: {ingrediente.nombre}"
+        )
         ingrediente.delete()
     return redirect("version_detail", pk=producto_pk)
 
@@ -199,7 +227,9 @@ def operacion_create(request, pk):
             operacion.orden = (last or 0) + 1
             operacion.save()
             operacion.version.renumber_operations()
+            messages.success(request, f"Paso añadido: {operacion.tipo}")
             return redirect("version_detail", pk=pk)
+        messages.error(request, _NOT_SAVED)
         return _render_draft(request, producto, operacion_form=form)
     return redirect("version_detail", pk=pk)
 
@@ -213,13 +243,15 @@ def operacion_edit(request, pk):
         form = OperacionForm(request.POST, instance=operacion)
         if form.is_valid():
             form.save()
+            messages.success(request, f"Paso editado: {operacion.tipo}")
             return redirect("version_detail", pk=producto.pk)
+        messages.error(request, _NOT_SAVED)
     else:
         form = OperacionForm(instance=operacion)
     return render(
         request,
         "productos/form.html",
-        {"form": form, "heading": "Edit step", "producto": producto},
+        {"form": form, "heading": "Editar paso", "producto": producto},
     )
 
 
@@ -230,6 +262,7 @@ def operacion_delete(request, pk):
     version = operacion.version
     producto_pk = version.producto_id
     if request.method == "POST":
+        messages.success(request, f"Paso eliminado: {operacion.tipo}")
         operacion.delete()
         version.renumber_operations()
     return redirect("version_detail", pk=producto_pk)
@@ -255,6 +288,11 @@ def operacion_move(request, pk, direction):
         operacion.save(update_fields=["orden"])
         neighbor.save(update_fields=["orden"])
         operacion.version.renumber_operations()
+        # A move past the edge changes nothing, so nothing is confirmed.
+        messages.success(
+            request,
+            "Paso movido arriba" if direction == "up" else "Paso movido abajo",
+        )
     return redirect("version_detail", pk=operacion.version.producto_id)
 
 
@@ -270,7 +308,9 @@ def parametro_create(request, pk):
             parametro.operacion = operacion
             parametro.empresa = operacion.empresa
             parametro.save()
+            messages.success(request, f"Parámetro añadido: {parametro.nombre}")
             return redirect("version_detail", pk=producto.pk)
+        messages.error(request, _NOT_SAVED)
         return _render_draft(
             request, producto, parametro_forms={operacion.pk: form}
         )
@@ -286,13 +326,15 @@ def parametro_edit(request, pk):
         form = ParametroForm(request.POST, instance=parametro)
         if form.is_valid():
             form.save()
+            messages.success(request, f"Parámetro editado: {parametro.nombre}")
             return redirect("version_detail", pk=producto.pk)
+        messages.error(request, _NOT_SAVED)
     else:
         form = ParametroForm(instance=parametro)
     return render(
         request,
         "productos/form.html",
-        {"form": form, "heading": "Edit parameter", "producto": producto},
+        {"form": form, "heading": "Editar parámetro", "producto": producto},
     )
 
 
@@ -302,5 +344,6 @@ def parametro_delete(request, pk):
     parametro = get_object_or_404(Parametro.objects.for_user(request.user), pk=pk)
     producto_pk = parametro.operacion.version.producto_id
     if request.method == "POST":
+        messages.success(request, f"Parámetro eliminado: {parametro.nombre}")
         parametro.delete()
     return redirect("version_detail", pk=producto_pk)

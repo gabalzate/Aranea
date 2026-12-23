@@ -6,7 +6,10 @@ are redirected to the login page; creating a product also creates its
 first draft version in the same transaction; an invalid form re-renders
 with errors and saves nothing; move up / move down keep the step
 positions consecutive; a maquila step with a missing parameter is shown
-as pending on the draft page.
+as pending on the draft page. The T4 additions: a Spanish confirmation
+message after every successful mutation, a "not saved" line on rejected
+forms (also inside the HTMX fragment), a Spanish interface and the
+optional step description (spec S7, S8, S9).
 """
 
 from datetime import date
@@ -175,7 +178,7 @@ class ProductoCreateTests(ScreensTestCase):
         productos_before = Producto.objects.count()
         response = self.client.post(reverse("producto_create"), {"nombre": ""})
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "This field is required")
+        self.assertContains(response, "Este campo es obligatorio")
         self.assertEqual(Producto.objects.count(), productos_before)
 
     def test_invalid_ingredient_form_renders_errors_and_saves_nothing(self):
@@ -185,7 +188,7 @@ class ProductoCreateTests(ScreensTestCase):
             {"nombre": "", "cantidad": "5"},
         )
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "This field is required")
+        self.assertContains(response, "Este campo es obligatorio")
         self.assertEqual(Ingrediente.objects.count(), ingredientes_before)
 
 
@@ -470,11 +473,311 @@ class PendingStepTests(ScreensTestCase):
         response = self.client.get(
             reverse("version_detail", args=[self.producto_a.pk])
         )
-        self.assertContains(response, "Pending")
+        self.assertContains(response, "Pendiente")
 
     def test_step_without_maquila_is_not_pending(self):
         Parametro.objects.filter(pk=self.parametro_a.pk).update(faltante=True)
         response = self.client.get(
             reverse("version_detail", args=[self.producto_a.pk])
         )
-        self.assertNotContains(response, "Pending")
+        self.assertNotContains(response, "Pendiente")
+
+
+class ConfirmationMessageTests(ScreensTestCase):
+    """Every successful mutation shows a Spanish confirmation (spec S7)."""
+
+    def test_create_product_confirms(self):
+        response = self.client.post(
+            reverse("producto_create"),
+            {"nombre": "Arequipe", "categoria": "dulce", "objetivo": "ferias"},
+            follow=True,
+        )
+        self.assertContains(response, "Producto creado: Arequipe")
+
+    def test_edit_product_confirms(self):
+        response = self.client.post(
+            reverse("producto_edit", args=[self.producto_a.pk]),
+            {
+                "nombre": "Chocolate 85%",
+                "categoria": "alimento",
+                "objetivo": "exportacion",
+            },
+            follow=True,
+        )
+        self.assertContains(response, "Producto editado: Chocolate 85%")
+
+    def test_add_ingredient_confirms(self):
+        response = self.client.post(
+            reverse("ingrediente_create", args=[self.producto_a.pk]),
+            {"nombre": "Agua"},
+            follow=True,
+        )
+        self.assertContains(response, "Ingrediente añadido: Agua")
+
+    def test_edit_ingredient_confirms(self):
+        response = self.client.post(
+            reverse("ingrediente_edit", args=[self.ingrediente_a.pk]),
+            {"nombre": "Cacao organico"},
+            follow=True,
+        )
+        self.assertContains(response, "Ingrediente editado: Cacao organico")
+
+    def test_remove_ingredient_confirms(self):
+        response = self.client.post(
+            reverse("ingrediente_delete", args=[self.ingrediente_a.pk]),
+            follow=True,
+        )
+        self.assertContains(response, "Ingrediente eliminado: Cacao")
+
+    def test_add_step_confirms(self):
+        response = self.client.post(
+            reverse("operacion_create", args=[self.producto_a.pk]),
+            {"tipo": "Envasado"},
+            follow=True,
+        )
+        self.assertContains(response, "Paso añadido: Envasado")
+
+    def test_edit_step_confirms(self):
+        response = self.client.post(
+            reverse("operacion_edit", args=[self.operacion_a.pk]),
+            {"tipo": "Tostado suave"},
+            follow=True,
+        )
+        self.assertContains(response, "Paso editado: Tostado suave")
+
+    def test_remove_step_confirms(self):
+        response = self.client.post(
+            reverse("operacion_delete", args=[self.operacion_a.pk]),
+            follow=True,
+        )
+        self.assertContains(response, "Paso eliminado: Tostado")
+
+    def test_move_step_confirms(self):
+        Operacion.objects.create(
+            tipo="Mezclado", orden=2, version=self.version_a, empresa=self.empresa_a
+        )
+        response = self.client.post(
+            reverse("operacion_move", args=[self.operacion_a.pk, "down"]),
+            follow=True,
+        )
+        self.assertContains(response, "Paso movido abajo")
+        response = self.client.post(
+            reverse("operacion_move", args=[self.operacion_a.pk, "up"]),
+            follow=True,
+        )
+        self.assertContains(response, "Paso movido arriba")
+
+    def test_move_past_the_edge_shows_no_confirmation(self):
+        response = self.client.post(
+            reverse("operacion_move", args=[self.operacion_a.pk, "up"]),
+            follow=True,
+        )
+        self.assertNotContains(response, "Paso movido")
+
+    def test_add_parameter_confirms(self):
+        response = self.client.post(
+            reverse("parametro_create", args=[self.operacion_a.pk]),
+            {"nombre": "Tiempo", "unidad": "min"},
+            follow=True,
+        )
+        self.assertContains(response, "Parámetro añadido: Tiempo")
+
+    def test_edit_parameter_confirms(self):
+        response = self.client.post(
+            reverse("parametro_edit", args=[self.parametro_a.pk]),
+            {"nombre": "Temperatura", "unidad": "C", "valor": "160"},
+            follow=True,
+        )
+        self.assertContains(response, "Parámetro editado: Temperatura")
+
+    def test_remove_parameter_confirms(self):
+        response = self.client.post(
+            reverse("parametro_delete", args=[self.parametro_a.pk]),
+            follow=True,
+        )
+        self.assertContains(response, "Parámetro eliminado: Temperatura")
+
+
+class RejectedFormTests(ScreensTestCase):
+    """A rejected form shows a "not saved" line and no success (spec S7)."""
+
+    def test_invalid_product_form_shows_not_saved_line(self):
+        response = self.client.post(reverse("producto_create"), {"nombre": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Los datos no se guardaron")
+        self.assertNotContains(response, "Producto creado")
+
+    def test_invalid_ingredient_form_shows_not_saved_line(self):
+        response = self.client.post(
+            reverse("ingrediente_create", args=[self.producto_a.pk]), {"nombre": ""}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Los datos no se guardaron")
+        self.assertNotContains(response, "Ingrediente añadido")
+
+    def test_invalid_ingredient_edit_shows_not_saved_line(self):
+        response = self.client.post(
+            reverse("ingrediente_edit", args=[self.ingrediente_a.pk]), {"nombre": ""}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Los datos no se guardaron")
+        self.assertNotContains(response, "Ingrediente editado")
+
+    def test_invalid_ingredient_form_shows_not_saved_line_over_htmx(self):
+        response = self.client.post(
+            reverse("ingrediente_create", args=[self.producto_a.pk]),
+            {"nombre": ""},
+            headers={"HX-Request": "true"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Los datos no se guardaron")
+
+
+class FragmentMessageTests(ScreensTestCase):
+    """The HTMX fragment response includes the message (spec S7)."""
+
+    def test_htmx_fragment_includes_the_confirmation(self):
+        response = self.client.post(
+            reverse("ingrediente_create", args=[self.producto_a.pk]),
+            {"nombre": "Agua"},
+            headers={"HX-Request": "true"},
+            follow=True,
+        )
+        self.assertContains(response, "Ingrediente añadido: Agua")
+        # The fragment replaces #draft only: no full page is served.
+        self.assertNotContains(response, "<!DOCTYPE html>")
+
+    def test_full_page_shows_the_confirmation_once(self):
+        response = self.client.post(
+            reverse("ingrediente_create", args=[self.producto_a.pk]),
+            {"nombre": "Agua"},
+            follow=True,
+        )
+        self.assertContains(response, "Ingrediente añadido: Agua")
+        self.assertEqual(
+            response.content.count("Ingrediente añadido: Agua".encode()), 1
+        )
+
+
+class SpanishInterfaceTests(ScreensTestCase):
+    """Labels, buttons, titles and empty states are Spanish (spec S8)."""
+
+    def test_home_and_header_are_in_spanish(self):
+        response = self.client.get(reverse("home"))
+        self.assertContains(response, "Bienvenido")
+        self.assertContains(response, "Categoría")
+        self.assertContains(response, "Gestionar tus productos")
+        self.assertContains(response, "Cerrar sesión")
+
+    def test_anonymous_home_is_in_spanish(self):
+        response = Client().get(reverse("home"))
+        self.assertContains(response, "Iniciar sesión")
+        self.assertContains(
+            response, "productos, fórmulas y procesos"
+        )
+
+    def test_login_page_is_in_spanish(self):
+        response = Client().get(reverse("login"))
+        self.assertContains(response, "Usuario")
+        self.assertContains(response, "Contraseña")
+        self.assertContains(response, "Entrar")
+
+    def test_product_list_is_in_spanish(self):
+        response = self.client.get(reverse("producto_list"))
+        self.assertContains(response, "Productos")
+        self.assertContains(response, "Nuevo producto")
+
+    def test_form_pages_are_in_spanish(self):
+        response = self.client.get(reverse("producto_create"))
+        self.assertContains(response, "Nuevo producto")
+        self.assertContains(response, "Guardar")
+        self.assertContains(response, "Cancelar")
+        response = self.client.get(
+            reverse("operacion_edit", args=[self.operacion_a.pk])
+        )
+        self.assertContains(response, "Editar paso")
+
+    def test_draft_page_is_in_spanish(self):
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        for text in (
+            "Versión borrador",
+            "Editar producto",
+            "Ingredientes",
+            "Añadir ingrediente",
+            "Pasos del proceso",
+            "Añadir paso",
+            "Añadir parámetro",
+            "Subir",
+            "Bajar",
+            "Editar paso",
+        ):
+            with self.subTest(text=text):
+                self.assertContains(response, text)
+
+    def test_empty_states_are_in_spanish(self):
+        empresa = Empresa.objects.create(
+            nombre="Empresa Gamma", categoria="bebidas"
+        )
+        user = Usuario.objects.create_user(
+            username="gamma", password="secreto-3", empresa=empresa
+        )
+        client = Client()
+        client.force_login(user)
+        response = client.get(reverse("producto_list"))
+        self.assertContains(response, "Aún no hay productos.")
+        producto = Producto.objects.create(
+            nombre="Vino", categoria="bebida", objetivo="ferias", empresa=empresa
+        )
+        Version.objects.create(
+            numero=1, fecha=date.today(), producto=producto, empresa=empresa
+        )
+        response = client.get(reverse("version_detail", args=[producto.pk]))
+        self.assertContains(response, "Aún no hay ingredientes.")
+        self.assertContains(response, "Aún no hay pasos.")
+
+
+class StepDescriptionTests(ScreensTestCase):
+    """A step has an optional description shown under its type (spec S9)."""
+
+    def test_step_forms_include_the_description_field(self):
+        response = self.client.get(
+            reverse("operacion_edit", args=[self.operacion_a.pk])
+        )
+        self.assertContains(response, 'name="descripcion"')
+        self.assertContains(response, "Descripción")
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertContains(response, 'name="descripcion"')
+
+    def test_add_step_saves_its_description(self):
+        self.client.post(
+            reverse("operacion_create", args=[self.producto_a.pk]),
+            {"tipo": "Fermentación", "descripcion": "Dejar reposar 12 horas."},
+        )
+        operacion = Operacion.objects.for_user(self.user_a).get(
+            tipo="Fermentación"
+        )
+        self.assertEqual(operacion.descripcion, "Dejar reposar 12 horas.")
+
+    def test_draft_page_shows_the_description_under_the_step_type(self):
+        Operacion.objects.filter(pk=self.operacion_a.pk).update(
+            descripcion="Tostar a 150 grados."
+        )
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        content = response.content.decode()
+        self.assertIn("Tostar a 150 grados.", content)
+        self.assertLess(
+            content.index("Paso 1: Tostado"),
+            content.index("Tostar a 150 grados."),
+        )
+
+    def test_step_without_description_renders_without_it(self):
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertNotContains(response, 'class="descripcion"')
