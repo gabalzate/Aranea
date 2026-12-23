@@ -29,8 +29,8 @@ diagnosis, ontology screens.
 | --- | --- | --- | --- |
 | T1 | S3, S6 | Writer: repository, Django project with HTMX, local PostgreSQL with pgvector, migrations, test environment, page inicial | 868248a |
 | T2 | S3, S4 (Empresa, Usuario), S5 | Writer: `cuentas` app (Empresa, Usuario), login, tenant-scoped manager, isolation tests; DatosCol creates companies and users in the Django admin | 868248a |
-| T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer, part 1: `productos` models with non-null `empresa` FK, `TenantManager`, parent-empresa validation, renumbering helper, migration, model-level isolation tests | pending |
-| T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | pending |
+| T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer, part 1: `productos` models with non-null `empresa` FK, `TenantManager`, parent-empresa validation, renumbering helper, migration, model-level isolation tests | 4161017 |
+| T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | b5f97df, fix pending in the next commit |
 
 ## Log
 
@@ -41,3 +41,5 @@ diagnosis, ontology screens.
 - **L5** (2026-12-23) Independent verification of T1/T2 found: `createsuperuser` failed on the non-null empresa FK; insecure development fallbacks for the signing key and DEBUG applied outside development; the admin was not scoped for non-superuser staff. All three were fixed and pinned with tests (31 tests).
 - **L6** (2026-12-23) Decision by the parent: DatosCol staff users belong to an operator company record; the custom `createsuperuser` command requires it by name. pgvector is not installed on the development machine and is not required by this slice.
 - **L7** (2026-12-23) Evidence: two attempts to hand task T3 to a writer in one piece ended without a report and without changes. The task was split into models (part 1) and screens (part 2); part 1 completed with 46 tests passing in the full suite.
+- **L8** (2026-12-23) Independent verification of T3 found that moving a step mutated on a GET request, contradicting the documented POST-only contract. Fixed with `require_POST` and a regression test; the full suite passes with 74 tests. Not protected by design: `queryset.update()` and `bulk_create()` bypass the parent-empresa check in `save()`; no view uses them.
+- **L9** (2026-12-23) Native review of commit 868248a started (lineage `review-7d84de2c65f6a31c`) but stopped: no model is configured for the `review-risk` reviewer in the agent model routing configuration.

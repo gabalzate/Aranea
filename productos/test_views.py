@@ -142,9 +142,12 @@ class TenantIsolationTests(ScreensTestCase):
         }
         for name, url in urls.items():
             with self.subTest(name=name):
-                self.assertEqual(self.other_client.get(url).status_code, 404)
+                # A GET on a POST-only URL is refused (405) before any lookup,
+                # so it reveals nothing about the record; every other URL
+                # is a 404 for company B.
+                self.assertIn(self.other_client.get(url).status_code, (404, 405))
                 self.assertEqual(self.other_client.post(url, {}).status_code, 404)
-                self.assertIn(self.client.get(url).status_code, (200, 302))
+                self.assertIn(self.client.get(url).status_code, (200, 302, 405))
 
 
 class ProductoCreateTests(ScreensTestCase):

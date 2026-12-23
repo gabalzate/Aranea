@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import Max
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_POST
 
 from productos.forms import (
     IngredienteForm,
@@ -235,6 +236,7 @@ def operacion_delete(request, pk):
 
 
 @login_required
+@require_POST
 def operacion_move(request, pk, direction):
     """Move a step up or down one position; positions stay consecutive."""
     operacion = get_object_or_404(Operacion.objects.for_user(request.user), pk=pk)
