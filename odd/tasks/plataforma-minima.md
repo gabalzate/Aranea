@@ -34,7 +34,7 @@ diagnosis, ontology screens.
 | T2 | S3, S4 (Empresa, Usuario), S5 | Writer: `cuentas` app (Empresa, Usuario), login, tenant-scoped manager, isolation tests; DatosCol creates companies and users in the Django admin | 868248a |
 | T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer, part 1: `productos` models with non-null `empresa` FK, `TenantManager`, parent-empresa validation, renumbering helper, migration, model-level isolation tests | 4161017 |
 | T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | b5f97df, c3f5877 |
-| T4 | S7, S8, S9 | Writer: confirmation messages after every successful mutation, Spanish interface, description field on process steps | pending |
+| T4 | S7, S8, S9 | Writer: confirmation messages after every successful mutation, Spanish interface, description field on process steps | a730331 |
 
 ## Log
 
