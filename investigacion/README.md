@@ -10,6 +10,20 @@ from the environment, then from the project-root `.env`. Environment values
 win. `Settings.has_nan_api_key` checks key presence; the key is excluded from
 the settings representation and is never logged.
 
+`EgressFilter` enforces the confidentiality boundary before inference. It
+allows general scientific terms, isolated operations, necessary intervals and
+public publication identifiers; removes company, brand, product and supplier
+names; and blocks complete recipe proportions or process sequences. Decisions
+are `allow`, `redact`, `block` or `escalar_revision_interna`. Set
+`OutboundPayload.requires_private_context` when no bounded public question can
+answer the task. Populate its structured `recipe` and `process` fields whenever
+those disclosures are proposed: the filter deliberately does not parse arbitrary
+text as a general-purpose DLP engine.
+
+The filter accumulates only allowed or redacted disclosures per `task_id`, and
+blocks a later call that would complete the private recipe or process. Use
+`reset(task_id)` to clear one task or `reset()` to clear all tracked tasks.
+
 `CitationVerifier` deterministically verifies a `CitationClaim`. DOIs resolve
 through Crossref; PMIDs resolve through PubMed with Europe PMC as a fallback.
 The returned `AcademicResult` canonical citation contains only authoritative

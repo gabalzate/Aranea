@@ -2,6 +2,14 @@
 
 from .config import Settings, get_settings
 from .crossref import CrossrefClient
+from .egress import (
+    EgressAction,
+    EgressDecision,
+    EgressFilter,
+    OutboundPayload,
+    PrivateContext,
+    RecipeItem,
+)
 from .europe_pmc import EuropePMCClient
 from .http import AcademicSearchError
 from .models import AcademicResult
@@ -16,8 +24,14 @@ __all__ = [
     "CitationVerification",
     "CitationVerifier",
     "CrossrefClient",
+    "EgressAction",
+    "EgressDecision",
+    "EgressFilter",
     "EuropePMCClient",
     "FieldDifference",
+    "OutboundPayload",
+    "PrivateContext",
+    "RecipeItem",
     "OpenAlexClient",
     "PubMedClient",
     "Settings",
