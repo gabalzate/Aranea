@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Ficha de evidencia · {{ producto.nombre }}</title>
+  <style>
+    @page { size: A4; margin: 20mm 18mm 24mm; }
+    :root { --color-primario: {{ ficha.color_primario }}; }
+    body {
+      color: #252525;
+      font-family: sans-serif;
+      font-size: 11pt;
+      line-height: 1.45;
+    }
+    h1 { color: var(--color-primario); font-size: 23pt; margin-bottom: 2mm; }
+    h2 {
+      border-bottom: 2px solid var(--color-primario);
+      color: var(--color-primario);
+      font-size: 15pt;
+      margin-top: 9mm;
+      padding-bottom: 2mm;
+    }
+    .producto { font-size: 14pt; margin: 0; }
+    .claim {
+      border-left: 4px solid var(--color-primario);
+      break-inside: avoid;
+      margin: 0 0 6mm;
+      padding: 3mm 4mm;
+    }
+    .claim-texto { font-weight: bold; margin: 0 0 2mm; }
+    .claim-evidence { margin: 0; }
+    .leyendas-obligatorias {
+      border: 1px solid #777;
+      font-size: 9pt;
+      margin-top: 8mm;
+      padding: 4mm;
+    }
+    .leyendas-obligatorias h2 {
+      border: 0;
+      color: #252525;
+      font-size: 11pt;
+      margin: 0 0 2mm;
+      padding: 0;
+    }
+    .leyendas-obligatorias ul { margin: 0; padding-left: 5mm; }
+    footer {
+      border-top: 1px solid #999;
+      bottom: -15mm;
+      font-size: 9pt;
+      left: 0;
+      padding-top: 2mm;
+      position: fixed;
+      right: 0;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Ficha de evidencia para distribuidores</h1>
+    <p class="producto">{{ producto.nombre }}</p>
+    <p>{{ ficha.empresa.nombre }}</p>
+  </header>
+
+  <main>
+    <h2>Afirmaciones y respaldo</h2>
+    {% for claim in claims %}
+      <article class="claim">
+        <p class="claim-texto">{{ claim.texto }}</p>
+        <p class="claim-evidence">{{ claim.procedencia }} Certeza {{ claim.certeza }}. {{ claim.condiciones }}</p>
+      </article>
+    {% empty %}
+      <p>No hay afirmaciones vigentes para mostrar en esta ficha.</p>
+    {% endfor %}
+
+    <section class="leyendas-obligatorias" aria-label="Leyendas obligatorias">
+      <h2>Leyendas obligatorias</h2>
+      <ul>
+        <li>Las afirmaciones deben interpretarse junto con su procedencia, certeza y condiciones aplicables.</li>
+        <li>La certeza indica el grado de respaldo disponible; no sustituye la validación analítica del lote.</li>
+        <li>Las aseveraciones descartadas no forman parte de esta ficha.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    Versión del producto: {{ version.numero }} ·
+    Revisión aprobada: #{{ revision.pk }} ·
+    Fecha: {{ fecha_emision|date:"d/m/Y" }}
+  </footer>
+</body>
+</html>

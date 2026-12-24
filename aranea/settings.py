@@ -116,6 +116,7 @@ INSTALLED_APPS = [
     "cuentas.apps.CuentasConfig",
     "productos.apps.ProductosConfig",
     "informes.apps.InformesConfig",
+    "evidencia.apps.EvidenciaConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
