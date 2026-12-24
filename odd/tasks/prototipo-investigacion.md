@@ -20,12 +20,14 @@ Python package independent of Django.
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S4, S5, S6 | Writer: `investigacion` package skeleton, config loader (NaN key from `.env`/env, never logged), and the academic search clients (OpenAlex, Crossref, Europe PMC, PubMed) returning structured metadata, with rate-limit backoff; tests | e90ee2f |
-| T2 | S3 | Writer: deterministic citation verifier (resolve DOI/PMID against the authoritative source, reconstruct the canonical citation, attach the supporting passage, fail-closed); tests | pending |
-| T3 | S6, S7 | Writer: Pydantic AI agent wired to NaN by configuration, the egress filter, and the resumable step runner; tests | pending |
-| T4 | S1, S2 | Parent + DatosCol: run the prototype on the kefir case and compare the claims against their verified sources | pending |
+| T2 | S3 | Writer: deterministic citation verifier (resolve DOI/PMID against the authoritative source, reconstruct the canonical citation, attach the supporting passage, fail-closed); tests | b204c3e |
+| T3 | S6 | Writer: egress filter (de-identification rules and cumulative per-task tracking) with tests; pure logic, no LLM | pending |
+| T4 | S6, S7 | Writer: Pydantic AI agent wired to NaN by configuration and the resumable step runner; tests with a mocked model plus an opt-in live smoke | pending |
+| T5 | S1, S2 | Parent + DatosCol: run the prototype on the kefir case and compare the claims against their verified sources | pending |
 
 ## Log
 
 - **L1** (2026-12-23) User: «para eso aranea debe buscar en la literatura científica y llenar esos vacios de conocimiento» and «datoscol no es experto. SOlo revisa y valida».
 - **L2** (2026-12-23) The NaN API key is set in `.env` and verified usable (HTTP 200, 27 models). The key is read by the application at runtime, never inspected or logged by the agent. No Tavily key is available; the free academic indices are the primary search sources.
 - **L3** (2026-12-23) T1 complete (commit e90ee2f): package skeleton, secret-safe config, and the four academic search clients; 21 package tests pass and the Django suite is unaffected. A leftover `test_aranea` database from a timed-out run was dropped (a disposable test artifact, not the development database).
+- **L4** (2026-12-23) T2 complete (commit b204c3e): deterministic fail-closed citation verifier; 29 package tests pass. T3 was split into the egress filter (T3) and the agent plus resumable runner (T4); the kefir run is T5.
