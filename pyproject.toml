@@ -5,8 +5,15 @@ description = "ARANEA: minimal platform for company, product, formula and proces
 requires-python = ">=3.14"
 dependencies = [
     "django>=5.2",
+    "httpx>=0.29.0",
     "psycopg[binary]>=3.2",
+    "pydantic>=2.14.4",
 ]
 
 [tool.uv]
 package = false
+
+[dependency-groups]
+dev = [
+    "respx>=0.23.1",
+]
