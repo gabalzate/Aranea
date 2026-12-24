@@ -19,11 +19,12 @@ from datetime import date
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Max
+from django.db.models import Count, Max
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from informes.models import RevisionInforme
 from productos.forms import (
     IngredienteForm,
     OperacionForm,
@@ -91,6 +92,10 @@ def _render_draft(
         "producto": producto,
         "version": version,
         "editable": version.estado == Version.Estado.BORRADOR,
+        "can_compare": Version.objects.for_user(request.user)
+        .filter(producto=producto)
+        .count()
+        >= 2,
         "ingredientes": version.ingredientes.order_by("pk"),
         "pasos": pasos,
         "ingrediente_form": ingrediente_form or IngredienteForm(),
@@ -166,6 +171,185 @@ def version_detail(request, pk):
     """The draft version page of a product: formula and process."""
     producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
     return _render_draft(request, producto)
+
+
+def _compare_ingredients(version_a, version_b):
+    """Compare ingredients by name, with fields in a stable display order."""
+    ingredients_a = {
+        ingredient.nombre: ingredient
+        for ingredient in version_a.ingredientes.order_by("nombre", "pk")
+    }
+    ingredients_b = {
+        ingredient.nombre: ingredient
+        for ingredient in version_b.ingredientes.order_by("nombre", "pk")
+    }
+    fields = (
+        ("cantidad", "Cantidad"),
+        ("unidad", "Unidad"),
+        ("proveedor", "Proveedor"),
+    )
+    modified = []
+    for name in sorted(ingredients_a.keys() & ingredients_b.keys()):
+        before = ingredients_a[name]
+        after = ingredients_b[name]
+        changes = [
+            {
+                "etiqueta": label,
+                "antes": getattr(before, field),
+                "despues": getattr(after, field),
+            }
+            for field, label in fields
+            if getattr(before, field) != getattr(after, field)
+        ]
+        if changes:
+            modified.append(
+                {"antes": before, "despues": after, "cambios": changes}
+            )
+    return {
+        "agregados": [
+            ingredients_b[name]
+            for name in sorted(ingredients_b.keys() - ingredients_a.keys())
+        ],
+        "eliminados": [
+            ingredients_a[name]
+            for name in sorted(ingredients_a.keys() - ingredients_b.keys())
+        ],
+        "modificados": modified,
+    }
+
+
+def _step_content(step):
+    """The fields that identify a step independently of its position."""
+    return (step.tipo, step.descripcion, step.ejecutada_por_tercero)
+
+
+def _compare_steps(version_a, version_b):
+    """Match unchanged content first, then modifications at one position."""
+    steps_a = list(version_a.operaciones.order_by("orden", "pk"))
+    unmatched_b = list(version_b.operaciones.order_by("orden", "pk"))
+    unmatched_a = []
+    moved = []
+
+    for before in steps_a:
+        after = next(
+            (
+                step
+                for step in unmatched_b
+                if _step_content(step) == _step_content(before)
+            ),
+            None,
+        )
+        if after is None:
+            unmatched_a.append(before)
+            continue
+        unmatched_b.remove(after)
+        if before.orden != after.orden:
+            moved.append({"antes": before, "despues": after})
+
+    fields = (
+        ("tipo", "Tipo"),
+        ("descripcion", "Descripción"),
+        ("ejecutada_por_tercero", "Maquila"),
+    )
+    modified = []
+    removed = []
+    for before in unmatched_a:
+        after = next(
+            (step for step in unmatched_b if step.orden == before.orden),
+            None,
+        )
+        if after is None:
+            removed.append(before)
+            continue
+        unmatched_b.remove(after)
+        changes = [
+            {
+                "etiqueta": label,
+                "antes": getattr(before, field),
+                "despues": getattr(after, field),
+            }
+            for field, label in fields
+            if getattr(before, field) != getattr(after, field)
+        ]
+        modified.append(
+            {"antes": before, "despues": after, "cambios": changes}
+        )
+
+    return {
+        "agregados": unmatched_b,
+        "eliminados": removed,
+        "modificados": modified,
+        "movidos": moved,
+    }
+
+
+def _published_history(user, versions):
+    """Group each version's published reviews and their assertion counts."""
+    revisions = (
+        RevisionInforme.objects.for_user(user)
+        .filter(
+            ejecucion__version__in=versions,
+            estado=RevisionInforme.Estado.PUBLICADA,
+        )
+        .select_related("revisor", "ejecucion__version")
+        .annotate(total_aseveraciones=Count("ejecucion__aseveraciones"))
+        .order_by("ejecucion__version__numero", "-fecha_decision", "-pk")
+    )
+    grouped = {version.pk: [] for version in versions}
+    for revision in revisions:
+        grouped[revision.ejecucion.version_id].append(revision)
+    return [(version, grouped[version.pk]) for version in versions]
+
+
+@login_required
+def version_compare(request, pk):
+    """Compare two versions of one product owned by the user's company."""
+    producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
+    versions_queryset = (
+        Version.objects.for_user(request.user)
+        .filter(producto=producto)
+        .order_by("numero", "pk")
+    )
+    versions = list(versions_queryset)
+    context = {
+        "producto": producto,
+        "versiones": versions,
+        "version_a": None,
+        "version_b": None,
+        "seleccion_error": None,
+    }
+    if len(versions) < 2:
+        return render(request, "productos/compare.html", context)
+
+    first_id = request.GET.get("a")
+    second_id = request.GET.get("b")
+    if first_id and second_id:
+        try:
+            first_pk = int(first_id)
+            second_pk = int(second_id)
+        except ValueError as exc:
+            raise Http404("Version identifiers must be integers.") from exc
+        version_a = get_object_or_404(versions_queryset, pk=first_pk)
+        version_b = get_object_or_404(versions_queryset, pk=second_pk)
+        if version_a == version_b:
+            context["seleccion_error"] = "Selecciona dos versiones distintas."
+        else:
+            context.update(
+                {
+                    "version_a": version_a,
+                    "version_b": version_b,
+                    "diff_ingredientes": _compare_ingredients(
+                        version_a, version_b
+                    ),
+                    "diff_pasos": _compare_steps(version_a, version_b),
+                    "historial_por_version": _published_history(
+                        request.user, [version_a, version_b]
+                    ),
+                }
+            )
+    elif first_id or second_id:
+        context["seleccion_error"] = "Selecciona las dos versiones."
+    return render(request, "productos/compare.html", context)
 
 
 @login_required

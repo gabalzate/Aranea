@@ -1,0 +1,200 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Comparar versiones de {{ producto.nombre }}</h1>
+  <p><a href="{% url 'version_detail' producto.pk %}">Volver a fórmula y proceso</a></p>
+
+  {% if versiones|length < 2 %}
+    <p>La comparación requiere al menos dos versiones.</p>
+  {% else %}
+    <form method="get" action="{% url 'version_compare' producto.pk %}">
+      <p>
+        <label for="version-a">Versión A</label>
+        <select id="version-a" name="a">
+          <option value="">Selecciona una versión</option>
+          {% for version in versiones %}
+            <option value="{{ version.pk }}"
+                    {% if version_a == version %}selected{% endif %}>
+              Versión {{ version.numero }} — {{ version.fecha }}
+            </option>
+          {% endfor %}
+        </select>
+      </p>
+      <p>
+        <label for="version-b">Versión B</label>
+        <select id="version-b" name="b">
+          <option value="">Selecciona una versión</option>
+          {% for version in versiones %}
+            <option value="{{ version.pk }}"
+                    {% if version_b == version %}selected{% endif %}>
+              Versión {{ version.numero }} — {{ version.fecha }}
+            </option>
+          {% endfor %}
+        </select>
+      </p>
+      <button type="submit">Comparar</button>
+    </form>
+
+    {% if seleccion_error %}
+      <p>{{ seleccion_error }}</p>
+    {% elif not version_a %}
+      <p>Selecciona dos versiones para ver sus diferencias.</p>
+    {% endif %}
+
+    {% if version_a and version_b %}
+      <h2>Versión {{ version_a.numero }} frente a versión {{ version_b.numero }}</h2>
+
+      <section id="diferencias-ingredientes">
+        <h2>Diferencias de ingredientes</h2>
+        <h3>Ingredientes añadidos</h3>
+        <ul>
+          {% for ingrediente in diff_ingredientes.agregados %}
+            <li>
+              {{ ingrediente.nombre }}
+              {% if ingrediente.cantidad is not None %}— {{ ingrediente.cantidad }} {{ ingrediente.unidad }}{% endif %}
+              {% if ingrediente.proveedor %}— proveedor: {{ ingrediente.proveedor }}{% endif %}
+            </li>
+          {% empty %}
+            <li>Ninguno.</li>
+          {% endfor %}
+        </ul>
+
+        <h3>Ingredientes eliminados</h3>
+        <ul>
+          {% for ingrediente in diff_ingredientes.eliminados %}
+            <li>
+              {{ ingrediente.nombre }}
+              {% if ingrediente.cantidad is not None %}— {{ ingrediente.cantidad }} {{ ingrediente.unidad }}{% endif %}
+              {% if ingrediente.proveedor %}— proveedor: {{ ingrediente.proveedor }}{% endif %}
+            </li>
+          {% empty %}
+            <li>Ninguno.</li>
+          {% endfor %}
+        </ul>
+
+        <h3>Ingredientes modificados</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Ingrediente</th>
+              <th>Campo</th>
+              <th>Versión A ({{ version_a.numero }})</th>
+              <th>Versión B ({{ version_b.numero }})</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cambio in diff_ingredientes.modificados %}
+              {% for campo in cambio.cambios %}
+                <tr>
+                  <td>{{ cambio.despues.nombre }}</td>
+                  <td>{{ campo.etiqueta }}</td>
+                  <td>{{ campo.antes|default:"—" }}</td>
+                  <td>{{ campo.despues|default:"—" }}</td>
+                </tr>
+              {% endfor %}
+            {% empty %}
+              <tr><td colspan="4">Ninguno.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section id="diferencias-pasos">
+        <h2>Diferencias de pasos del proceso</h2>
+        <h3>Pasos añadidos</h3>
+        <ul>
+          {% for paso in diff_pasos.agregados %}
+            <li>Paso {{ paso.orden }}: {{ paso.tipo|default:"Sin clasificar" }}{% if paso.descripcion %} — {{ paso.descripcion }}{% endif %}</li>
+          {% empty %}
+            <li>Ninguno.</li>
+          {% endfor %}
+        </ul>
+
+        <h3>Pasos eliminados</h3>
+        <ul>
+          {% for paso in diff_pasos.eliminados %}
+            <li>Paso {{ paso.orden }}: {{ paso.tipo|default:"Sin clasificar" }}{% if paso.descripcion %} — {{ paso.descripcion }}{% endif %}</li>
+          {% empty %}
+            <li>Ninguno.</li>
+          {% endfor %}
+        </ul>
+
+        <h3>Pasos modificados</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Posición</th>
+              <th>Campo</th>
+              <th>Versión A ({{ version_a.numero }})</th>
+              <th>Versión B ({{ version_b.numero }})</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for cambio in diff_pasos.modificados %}
+              {% for campo in cambio.cambios %}
+                <tr>
+                  <td>{{ cambio.antes.orden }}</td>
+                  <td>{{ campo.etiqueta }}</td>
+                  <td>
+                    {% if campo.etiqueta == "Maquila" %}
+                      {{ campo.antes|yesno:"Sí,No" }}
+                    {% else %}
+                      {{ campo.antes|default:"—" }}
+                    {% endif %}
+                  </td>
+                  <td>
+                    {% if campo.etiqueta == "Maquila" %}
+                      {{ campo.despues|yesno:"Sí,No" }}
+                    {% else %}
+                      {{ campo.despues|default:"—" }}
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            {% empty %}
+              <tr><td colspan="4">Ninguno.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+
+        <h3>Cambios de orden</h3>
+        <table>
+          <thead>
+            <tr><th>Paso</th><th>Posición en A</th><th>Posición en B</th></tr>
+          </thead>
+          <tbody>
+            {% for cambio in diff_pasos.movidos %}
+              <tr>
+                <td>{{ cambio.despues.tipo|default:"Sin clasificar" }}</td>
+                <td>{{ cambio.antes.orden }}</td>
+                <td>{{ cambio.despues.orden }}</td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3">Ninguno.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </section>
+
+      <section id="historial-revisiones">
+        <h2>Historial de revisiones publicadas</h2>
+        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;">
+          {% for version, revisiones in historial_por_version %}
+            <section>
+              <h3>Versión {{ version.numero }}</h3>
+              {% for revision in revisiones %}
+                <article>
+                  <h4>Revisión #{{ revision.pk }}</h4>
+                  <p>Fecha de decisión: {{ revision.fecha_decision|date:"d/m/Y H:i" }}</p>
+                  <p>Revisor: {{ revision.revisor|default:"Sin asignar" }}</p>
+                  <p>{{ revision.total_aseveraciones }} aseveraciones</p>
+                </article>
+              {% empty %}
+                <p>No hay revisiones publicadas.</p>
+              {% endfor %}
+            </section>
+          {% endfor %}
+        </div>
+      </section>
+    {% endif %}
+  {% endif %}
+{% endblock %}

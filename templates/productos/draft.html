@@ -21,7 +21,12 @@
     <p>Versión {{ version.numero }} del {{ version.fecha }}</p>
     <p><strong>Versión congelada para análisis</strong>. Solo lectura.</p>
   {% endif %}
-  <p><a href="{% url 'producto_edit' producto.pk %}">Editar producto</a></p>
+  <p>
+    <a href="{% url 'producto_edit' producto.pk %}">Editar producto</a>
+    {% if can_compare %}
+      — <a href="{% url 'version_compare' producto.pk %}">Comparar versiones</a>
+    {% endif %}
+  </p>
 
   {% with ejecucion=version.ejecuciones_analisis.last %}
     <section id="diagnostico">
