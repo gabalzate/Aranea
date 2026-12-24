@@ -12,6 +12,7 @@ urlpatterns = [
     path("accounts/", include("cuentas.urls")),
     path("productos/", include("productos.urls")),
     path("informes/", include("informes.urls")),
+    path("ontologia/", include("ontologia.urls")),
     path("evidencia/", include("evidencia.urls")),
     path("validacion/", include("validacion.urls")),
     path("", views.home, name="home"),

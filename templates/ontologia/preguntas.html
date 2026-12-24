@@ -1,0 +1,39 @@
+{% extends "ontologia/base.html" %}
+{% block taller_content %}
+  <h2>Preguntas de competencia</h2>
+  <form method="get">
+    <label>Versión candidata
+      <select name="version" required>
+        <option value="">Selecciona una versión</option>
+        {% for opcion in versiones %}
+          <option value="{{ opcion.pk }}"{% if version.pk == opcion.pk %} selected{% endif %}>Versión {{ opcion.numero }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Ejecutar banco de preguntas</button>
+  </form>
+
+  {% if version %}
+    <h3>Resultado contra la versión {{ version.numero }}</h3>
+    {% for resultado in resultados %}
+      <article>
+        <h4>{{ resultado.pregunta.pregunta }}</h4>
+        <p>Respuesta esperada: {{ resultado.pregunta.respuesta_esperada }}</p>
+        <p>Respuesta obtenida: {{ resultado.respuesta }}</p>
+        <p>{% if resultado.superada %}Superada{% else %}No superada{% endif %}</p>
+      </article>
+    {% empty %}
+      <p>No hay preguntas de competencia registradas.</p>
+    {% endfor %}
+  {% else %}
+    <h3>Banco de preguntas</h3>
+    {% for pregunta in preguntas %}
+      <article>
+        <h4>{{ pregunta.pregunta }}</h4>
+        <p>Respuesta esperada: {{ pregunta.respuesta_esperada }}</p>
+      </article>
+    {% empty %}
+      <p>No hay preguntas de competencia registradas.</p>
+    {% endfor %}
+  {% endif %}
+{% endblock %}

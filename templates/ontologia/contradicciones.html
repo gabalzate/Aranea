@@ -1,0 +1,18 @@
+{% extends "ontologia/base.html" %}
+{% block taller_content %}
+  <h2>Cola de contradicciones</h2>
+  {% for contradiccion in contradicciones %}
+    <article>
+      <h3>Contradicción #{{ contradiccion.pk }}</h3>
+      <p>Aseveración {{ contradiccion.aseveracion_a_id }} contradice la aseveración {{ contradiccion.aseveracion_b_id }}.</p>
+      <p>Ambas aseveraciones se conservan hasta registrar una decisión humana.</p>
+      <form method="post" action="{% url 'ontologia_contradiccion_resolver' contradiccion.pk %}">
+        {% csrf_token %}
+        <label>Resolución <textarea name="resolucion" required></textarea></label>
+        <button type="submit">Resolver contradicción</button>
+      </form>
+    </article>
+  {% empty %}
+    <p>No hay contradicciones abiertas.</p>
+  {% endfor %}
+{% endblock %}

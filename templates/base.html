@@ -14,6 +14,7 @@
       <span>{{ user.empresa.nombre }}</span>
       {% if user.is_superuser %}
         <a href="{% url 'review_queue' %}">Revisión de informes</a>
+        <a href="{% url 'ontologia_taller' %}">Taller de ontología</a>
       {% endif %}
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}

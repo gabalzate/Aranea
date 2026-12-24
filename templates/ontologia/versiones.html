@@ -1,0 +1,54 @@
+{% extends "ontologia/base.html" %}
+{% block taller_content %}
+  <h2>Versiones de ontología</h2>
+  {% for version in versiones %}
+    <article>
+      <h3>Versión {{ version.numero }} — {{ version.get_estado_display }}</h3>
+      <p>{{ version.fecha }}</p>
+      <p>{{ version.cambios|linebreaksbr }}</p>
+      <p>Revisores: {% for revisor in version.revisores.all %}{{ revisor.username }}{% if not forloop.last %}, {% endif %}{% empty %}ninguno{% endfor %}</p>
+      {% if version.estado == "candidata" %}
+        <form method="post" action="{% url 'ontologia_version_certificar' version.pk %}">
+          {% csrf_token %}
+          <button type="submit">Certificar y activar</button>
+        </form>
+      {% endif %}
+    </article>
+  {% empty %}
+    <p>No hay versiones registradas.</p>
+  {% endfor %}
+
+  <section>
+    <h3>Diferencias entre versiones</h3>
+    <form method="get">
+      <label>Versión anterior
+        <select name="anterior" required>
+          <option value="">Selecciona una versión</option>
+          {% for version in versiones %}
+            <option value="{{ version.pk }}"{% if anterior.pk == version.pk %} selected{% endif %}>Versión {{ version.numero }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Versión nueva
+        <select name="nueva" required>
+          <option value="">Selecciona una versión</option>
+          {% for version in versiones %}
+            <option value="{{ version.pk }}"{% if nueva.pk == version.pk %} selected{% endif %}>Versión {{ version.numero }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <button type="submit">Comparar versiones</button>
+    </form>
+
+    {% if diff %}
+      <h4>Añadidos</h4>
+      <ul>{% for concepto in diff.added %}<li>{{ concepto.nombre }}</li>{% empty %}<li>Ninguno</li>{% endfor %}</ul>
+      <h4>Fusionados</h4>
+      <ul>{% for relacion in diff.merged %}<li>{{ relacion.concepto_origen.nombre }} → {{ relacion.concepto_destino.nombre }} ({{ relacion.tipo }})</li>{% empty %}<li>Ninguno</li>{% endfor %}</ul>
+      <h4>Renombrados</h4>
+      <ul>{% for cambio in diff.renamed %}<li>{{ cambio.anterior.nombre }} → {{ cambio.nueva.nombre }}</li>{% empty %}<li>Ninguno</li>{% endfor %}</ul>
+      <h4>Retirados</h4>
+      <ul>{% for concepto in diff.retired %}<li>{{ concepto.nombre }}</li>{% empty %}<li>Ninguno</li>{% endfor %}</ul>
+    {% endif %}
+  </section>
+{% endblock %}

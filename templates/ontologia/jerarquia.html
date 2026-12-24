@@ -1,0 +1,32 @@
+{% extends "ontologia/base.html" %}
+{% block taller_content %}
+  <h2>Jerarquía de conceptos</h2>
+  <form method="get">
+    <label>Versión
+      <select name="version" required>
+        {% for opcion in versiones %}
+          <option value="{{ opcion.pk }}"{% if version.pk == opcion.pk %} selected{% endif %}>
+            Versión {{ opcion.numero }} — {{ opcion.get_estado_display }}
+          </option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Ver jerarquía</button>
+  </form>
+  {% if version %}
+    <p>Mostrando la versión {{ version.numero }} ({{ version.get_estado_display }}).</p>
+    <ol>
+      {% for item in jerarquia %}
+        <li style="margin-inline-start: {{ item.depth }}rem">
+          <a href="{% url 'ontologia_concepto' item.concepto.pk %}">{{ item.concepto.nombre }}</a>
+          — {{ item.concepto.tipo }} — {{ item.concepto.get_estado_display }}
+          {% if item.concepto.padre %}<br><small>Padre: {{ item.concepto.padre.nombre }}</small>{% endif %}
+        </li>
+      {% empty %}
+        <li>No hay conceptos en esta versión.</li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p>Todavía no hay versiones de ontología.</p>
+  {% endif %}
+{% endblock %}

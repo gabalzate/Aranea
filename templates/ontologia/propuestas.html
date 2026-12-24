@@ -1,0 +1,45 @@
+{% extends "ontologia/base.html" %}
+{% block taller_content %}
+  <h2>Cola de propuestas</h2>
+  {% for propuesta in propuestas %}
+    <article>
+      <h3>{{ propuesta.termino }}</h3>
+      <p><strong>{{ propuesta.contador_apariciones }} apariciones</strong> en <strong>{{ propuesta.productos_distintos }} productos</strong> — {{ propuesta.get_estado_display }}</p>
+      <dl>
+        <dt>Definición sugerida</dt><dd>{{ propuesta.definicion_sugerida|linebreaksbr }}</dd>
+        <dt>Evidencia</dt><dd>{{ propuesta.evidencia|linebreaksbr }}</dd>
+        <dt>Conceptos más cercanos</dt><dd>{{ propuesta.conceptos_cercanos|linebreaksbr }}</dd>
+      </dl>
+
+      <form method="post" action="{% url 'ontologia_propuesta_aceptar' propuesta.pk %}">
+        {% csrf_token %}
+        <label>Tipo del nuevo concepto <input name="tipo" value="general" required></label>
+        <label>Sinónimo canónico en inglés <input name="nombre_canonico_en"></label>
+        <label>Motivo <textarea name="motivo"></textarea></label>
+        <button type="submit">Aceptar como concepto nuevo</button>
+      </form>
+
+      <form method="post" action="{% url 'ontologia_propuesta_fusionar' propuesta.pk %}">
+        {% csrf_token %}
+        <label>Fusionar con
+          <select name="concepto_id" required>
+            <option value="">Selecciona un concepto</option>
+            {% for concepto in conceptos %}
+              <option value="{{ concepto.pk }}">{{ concepto.nombre }} — versión {{ concepto.version.numero }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>Motivo <textarea name="motivo"></textarea></label>
+        <button type="submit">Fusionar y registrar sinónimo</button>
+      </form>
+
+      <form method="post" action="{% url 'ontologia_propuesta_rechazar' propuesta.pk %}">
+        {% csrf_token %}
+        <label>Motivo del rechazo <textarea name="motivo" required></textarea></label>
+        <button type="submit">Rechazar propuesta</button>
+      </form>
+    </article>
+  {% empty %}
+    <p>No hay propuestas pendientes de revisión.</p>
+  {% endfor %}
+{% endblock %}
