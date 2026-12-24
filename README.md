@@ -1,17 +1,51 @@
 # ARANEA
 
-Minimal platform slice: a company registers its data, and every company's
-data is isolated from every other company's. This repository contains the
-base (T1), the accounts app with tenant isolation (T2) and the product,
-formula and process screens (T3) in the `productos` app.
+Platform for food and beverage companies to analyze how they make their
+product, compare it with documented practice, decide what to improve, and
+gather evidence for distributors. The owner declares what they do
+(ingredients, quantities, process steps in their own words); ARANEA searches
+the scientific literature and fills the knowledge gaps with verified
+citations; DatosCol reviews and validates every claim before the owner sees
+it. Every company's data is isolated from every other company's.
+
+The buildable units of the development plan are implemented. See
+`docs/plan-trabajo.md` for the plan and `odd/tasks/` for the per-feature
+specifications and evidence. Still deferred (they need external inputs or the
+owner): the Hetzner/Coolify server, pgvector semantic search, Wompi billing,
+transactional email, the visual design, and the Metabase connection.
+
+## Platform overview
+
+One Django project (`aranea`) with top-level apps:
+
+| App | What it does |
+| --- | --- |
+| `cuentas` | Companies and users, login, tenant isolation, superuser-only admin |
+| `productos` | Product, draft/frozen versions, ingredients, ordered process steps, parameters; version comparison |
+| `investigacion` | Django-free research package: academic search (OpenAlex, Crossref, Europe PMC, PubMed), fail-closed citation verifier, egress de-identification filter, Pydantic AI agent on NaN, resumable step runner |
+| `informes` | Diagnosis pipeline, assertions with provenance/certainty, the DatosCol review queue and publication, derived-version conclusion reuse |
+| `ontologia` | Shared structured acervo and the dynamic ontology with governance (draft versions, retire-not-delete, recurrence, differentiated certification) and the Taller de ontología |
+| `composicion` | Composition estimate (quantity × acervo transformations) and ranked improvement options |
+| `atributos` | Candidate attributes, regulatory declarations and hypotheses from the acervo and norms |
+| `decisiones` | Investment decisions with the range rule, triggering screening or lab assays |
+| `cribado` | Screening package export and idempotent result import |
+| `validacion` | Lab registry, samples, report PDFs and measured results into review |
+| `evidencia` | Distributor evidence PDF (WeasyPrint) with approval and invalidation gates |
+| `telemetria` | Usage milestones and read-only operational analytics |
+
+The scientific loop runs through management commands (each takes a product id
+and `--empresa`): `diagnosticar`, `componer`, `mejorar`, `atributos`,
+`decidir`; screening uses `exportar_cribado` / `importar_cribado`. Inference
+uses the NaN.builders API; the key is read from `.env` at runtime and never
+logged.
 
 ## Stack
 
 - Python 3.14, managed with [uv](https://docs.astral.sh/uv/)
 - Django (latest stable) with PostgreSQL (psycopg 3 driver)
 - HTMX served from a local file (`static/vendor/htmx.min.js`), no CDN at runtime
-- Modular monolith: one Django project (`aranea`) with top-level apps
-  (`cuentas`, later `productos`); no extra services
+- Modular monolith: one Django project (`aranea`) with the top-level apps
+  listed above; no extra services
 
 Note: the long-term plan calls for pgvector, but it is not installed on
 this machine and this slice does not use it; only plain PostgreSQL is
