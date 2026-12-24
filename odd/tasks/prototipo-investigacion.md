@@ -24,7 +24,7 @@ Python package independent of Django.
 | T3 | S6 | Writer: egress filter (de-identification rules and cumulative per-task tracking) with tests; pure logic, no LLM | 1d5b0f0 |
 | T4 | S6 | Writer: Pydantic AI agent wired to NaN by configuration with the academic search tools and structured output; mocked-model tests plus an opt-in live smoke | 95b8494 |
 | T5 | S7 | Writer: resumable step runner (plan, search, synthesis, verification) with saved checkpoints and the claim/citation orchestration; tests | pending |
-| T6 | S1, S2 | Parent + DatosCol: run the prototype on the kefir case and compare the claims against their verified sources | pending |
+| T6 | S1, S2 | Parent + DatosCol: run the prototype on the kefir case and compare the claims against their verified sources | demo run done; report in docs/casos/kefir-resultado-investigacion.md |
 
 ## Log
 
@@ -34,3 +34,4 @@ Python package independent of Django.
 - **L4** (2026-12-23) T2 complete (commit b204c3e): deterministic fail-closed citation verifier; 29 package tests pass. T3 was split into the egress filter (T3) and the agent plus resumable runner (T4); the kefir run is T5.
 - **L5** (2026-12-23) T3 complete (commit 1d5b0f0): egress filter with de-identification, full recipe/process blocking, cumulative per-task tracking and internal-review escalation; 41 package tests pass. The agent work was split again: T4 is the Pydantic AI agent wired to NaN, T5 the resumable runner and claim orchestration, T6 the kefir run.
 - **L6** (2026-12-23) T4 complete (commit 95b8494): Pydantic AI agent wired to NaN (default model qwen4-max), the four search tools, structured research result; the guarded live smoke passed against NaN. 47 package tests. Next: a kefir demonstration run (T6) using the pipeline directly; the resumable runner (T5) follows.
+- **L7** (2026-12-23) T6 demonstration run completed (3 questions, model qwen4-max via NaN): the egress filter allowed all three de-identified questions; the agent produced ~22 source-backed claims; the verifier returned 33 verified citations and 1 mismatch. The single mismatch is a formatting artifact (the Crossref title carries italic/superscript markup that differs from the model's plain-text claim), not a fabricated identifier; fail-closed correctly flagged it for review. Follow-up: strip source-title markup before comparison to reduce false mismatches. Report: `docs/casos/kefir-resultado-investigacion.md`.
