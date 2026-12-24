@@ -1,0 +1,30 @@
+# Prototipo de investigación
+
+ARANEA searches the scientific literature and verifies citations, so the owner
+only declares what they do and the platform fills the knowledge gaps. This is
+the bounded prototype of plan Fase 1 (`docs/plan-trabajo.md` §5), built as a
+Python package independent of Django.
+
+## Specs
+
+- **S1** (source: user, 2026-12-23) «ARANEA debe buscar en la literatura científica y llenar esos vacíos de conocimiento». The owner declares ingredients, quantities and process steps in their own words; the platform investigates what happens and why.
+- **S2** (source: user, 2026-12-23) «DatosCol no es experto. Solo revisa y valida». No expert diagnosis is written in advance; the reference is the literature the platform finds, and each claim must be backed by a verified source.
+- **S3** (source: `docs/plan-desarrollo.md` §4.2 #2) Citation verification is not AI: every DOI is resolved via Crossref and every PMID via PubMed/Europe PMC; the canonical citation is reconstructed only from authoritative metadata, never from model text. A citation that cannot be resolved marks the claim pending or drops it (fail-closed). In the MANATA pilot there were fabricated DOIs and authors.
+- **S4** (source: `docs/plan-desarrollo.md` §4.2 #1) Own search tools, not a provider's built-in search: the open academic indices (OpenAlex, Europe PMC, Crossref, PubMed). Web search is pluggable; no Tavily key is available, so the academic indices are the primary sources.
+- **S5** (source: `docs/plan-desarrollo.md` §4.2 #4) The agent code does not touch the database: an independent Python package with zero Django imports; Django hands it the authorized context and stores the result.
+- **S6** (source: `docs/plan-desarrollo.md` §4.1, §3.10) Inference goes through the NaN.builders OpenAI-compatible API by configuration; the key is read from `.env` or the environment and never logged. Only de-identified scientific terms leave the server.
+- **S7** (source: `docs/plan-desarrollo.md` §4.2 #3) A run is split into saved, resumable steps (plan, search, synthesis, verification); each attempt keeps its inputs, outputs, model and prompt version, duration and cost.
+
+## Tasks
+
+| ID | Spec | Route | Commit |
+| --- | --- | --- | --- |
+| T1 | S4, S5, S6 | Writer: `investigacion` package skeleton, config loader (NaN key from `.env`/env, never logged), and the academic search clients (OpenAlex, Crossref, Europe PMC, PubMed) returning structured metadata, with rate-limit backoff; tests | pending |
+| T2 | S3 | Writer: deterministic citation verifier (resolve DOI/PMID against the authoritative source, reconstruct the canonical citation, attach the supporting passage, fail-closed); tests | pending |
+| T3 | S6, S7 | Writer: Pydantic AI agent wired to NaN by configuration, the egress filter, and the resumable step runner; tests | pending |
+| T4 | S1, S2 | Parent + DatosCol: run the prototype on the kefir case and compare the claims against their verified sources | pending |
+
+## Log
+
+- **L1** (2026-12-23) User: «para eso aranea debe buscar en la literatura científica y llenar esos vacios de conocimiento» and «datoscol no es experto. SOlo revisa y valida».
+- **L2** (2026-12-23) The NaN API key is set in `.env` and verified usable (HTTP 200, 27 models). The key is read by the application at runtime, never inspected or logged by the agent. No Tavily key is available; the free academic indices are the primary search sources.
