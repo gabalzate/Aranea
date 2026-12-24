@@ -18,9 +18,10 @@ DatosCol administration.
 
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S2, S3 | Writer: `telemetria` app — HitoUso milestone model and a recording service; tests | pending |
-| T2 | S1, S3, S4 | Writer: read-only analytics SQL views for the operational indicators (funnel, turnaround/backlog/review-wait, correction/return rate) over existing records, with evaluacion/demo exclusion, zero-denominator guards and the 3-company minimum; tests | pending |
+| T1 | S2, S3 | Writer: `telemetria` app — HitoUso milestone model and a recording service; tests | done |
+| T2 | S1, S3, S4 | Writer: read-only analytics SQL views for the operational indicators (funnel, turnaround/backlog/review-wait, correction/return rate) over existing records, with evaluacion/demo exclusion, zero-denominator guards and the 3-company minimum; tests | done |
 
 ## Log
 
 - **L1** (2026-12-23) Created during the owner's authorized autonomous session. The unit-cost indicator (needs attempt-cost and reviewer-minute tracking) and the acervo-reuse indicator (needs acervo resolution tracking) are deferred until that tracking exists; the operational indicators are built over the existing records. Metabase connection is deferred to the server phase.
+- **L2** (2026-12-23) T1–T2 complete: HitoUso idempotent milestones and the read-only operational analytics (funnel, turnaround/queue/review-wait, correction/return rate) as an ORM service with evaluacion/demo exclusion, zero-denominator guards, the 3-company minimum and no private fields; 7 tests. The writer was interrupted by a laptop freeze after finishing the implementation; the work was verified complete and committed. Unit-cost and acervo-reuse remain deferred.
