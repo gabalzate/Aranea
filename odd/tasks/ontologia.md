@@ -19,10 +19,11 @@ used for now.
 
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S2 | Writer: `ontologia` app with the structured acervo models (shared, superuser-managed), migrations and tests | pending |
+| T1 | S1, S2 | Writer: `ontologia` app with the structured acervo models (shared, superuser-managed), migrations and tests | done |
 | T2 | S3, S4 | Writer: dynamic ontology models and the governance engine (draft versions, retire-not-delete, recurrence, differentiated certification, competency-question gate); tests | pending |
 | T3 | S3 | Writer: Taller de ontología UI (hierarchy, concept detail, proposals, contradictions, versions, competency questions); tests | pending |
 
 ## Log
 
 - **L1** (2026-12-23) Created during the owner's authorized autonomous session. This layer unblocks composición, mejoras and atributos/declaraciones. pgvector semantic search is deferred (system install pending); name/synonym matching is used meanwhile.
+- **L2** (2026-12-23) T1 complete: the 15 shared structured acervo models (no empresa FK, superuser-only admin), controlled vocabularies for redocking verdict and transformation type; 287 tests.
