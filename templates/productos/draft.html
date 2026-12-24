@@ -1,3 +1,4 @@
+{% load informes_labels %}
 {% comment %}
   Draft version page content. It is also the HTMX fragment: the mutation
   forms below post through HTMX and replace this whole #draft element.
@@ -16,6 +17,20 @@
   <p>Categoría: {{ producto.categoria }} — Objetivo comercial: {{ producto.objetivo }}</p>
   <p>Versión borrador {{ version.numero }} del {{ version.fecha }}</p>
   <p><a href="{% url 'producto_edit' producto.pk %}">Editar producto</a></p>
+
+  {% with ejecucion=version.ejecuciones_analisis.last %}
+    <section id="diagnostico">
+      <h2>Diagnóstico</h2>
+      {% if ejecucion %}
+        <p>Estado del análisis: {{ ejecucion.estado|informe_label }}</p>
+        <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
+      {% endif %}
+      <form method="post" action="{% url 'solicitar_diagnostico' version.pk %}">
+        {% csrf_token %}
+        <button type="submit">Solicitar análisis</button>
+      </form>
+    </section>
+  {% endwith %}
 
   <section id="ingredientes">
     <h2>Ingredientes</h2>

@@ -197,6 +197,42 @@ class Aseveracion(models.Model):
         return max(certezas, key=order.__getitem__)
 
 
+class EdicionAseveracion(models.Model):
+    """An immutable audit record of one reviewer correction (spec S1)."""
+
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.CASCADE, related_name="ediciones_aseveracion"
+    )
+    aseveracion = models.ForeignKey(
+        Aseveracion, on_delete=models.CASCADE, related_name="ediciones"
+    )
+    revisor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ediciones_aseveracion",
+    )
+    texto_anterior = models.TextField()
+    texto_nuevo = models.TextField()
+    motivo = models.TextField()
+    fecha = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ["-fecha", "-pk"]
+        verbose_name = "edicion de aseveracion"
+        verbose_name_plural = "ediciones de aseveracion"
+
+    def __str__(self):
+        return f"Edit of assertion {self.aseveracion_id} at {self.fecha}"
+
+    def save(self, *args, **kwargs):
+        _check_parent_empresa(self, "aseveracion")
+        super().save(*args, **kwargs)
+
+
 class RevisionInforme(models.Model):
     """A DatosCol review of one analysis report (specs S3, S5 and S6)."""
 

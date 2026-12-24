@@ -4,7 +4,12 @@ from django.contrib import admin
 
 from cuentas.admin import SuperuserOnlyAdminMixin
 
-from .models import Aseveracion, EjecucionAnalisis, RevisionInforme
+from .models import (
+    Aseveracion,
+    EdicionAseveracion,
+    EjecucionAnalisis,
+    RevisionInforme,
+)
 
 
 @admin.register(EjecucionAnalisis)
@@ -25,6 +30,12 @@ class AseveracionAdmin(SuperuserOnlyAdminMixin, admin.ModelAdmin):
     )
     list_filter = ("procedencia", "certeza", "verificacion")
     search_fields = ("texto", "fuente_titulo")
+
+
+@admin.register(EdicionAseveracion)
+class EdicionAseveracionAdmin(SuperuserOnlyAdminMixin, admin.ModelAdmin):
+    list_display = ("id", "empresa", "aseveracion", "revisor", "fecha")
+    search_fields = ("texto_anterior", "texto_nuevo", "motivo")
 
 
 @admin.register(RevisionInforme)

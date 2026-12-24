@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% load informes_labels %}
+{% block content %}
+  <h1>Cola de revisión de informes</h1>
+  {% for revision in revisiones %}
+    <article>
+      <h2><a href="{% url 'review_detail' revision.pk %}">Revisión #{{ revision.pk }}</a></h2>
+      <p>{{ revision.empresa.nombre }} — {{ revision.ejecucion.version.producto.nombre }}, versión {{ revision.ejecucion.version.numero }}</p>
+      <p>Ejecución #{{ revision.ejecucion.pk }} — Estado: {{ revision.estado|informe_label }}</p>
+    </article>
+  {% empty %}
+    <p>No hay informes pendientes de revisión.</p>
+  {% endfor %}
+{% endblock %}

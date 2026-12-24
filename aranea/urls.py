@@ -9,5 +9,6 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("cuentas.urls")),
     path("productos/", include("productos.urls")),
+    path("informes/", include("informes.urls")),
     path("", views.home, name="home"),
 ]

@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% load informes_labels %}
+{% block content %}
+  <h1>Revisión #{{ revision.pk }}</h1>
+  <p><a href="{% url 'review_queue' %}">Volver a la cola de revisión</a></p>
+  <dl>
+    <dt>Empresa</dt><dd>{{ revision.empresa.nombre }}</dd>
+    <dt>Producto</dt><dd>{{ revision.ejecucion.version.producto.nombre }}</dd>
+    <dt>Versión</dt><dd>{{ revision.ejecucion.version.numero }}</dd>
+    <dt>Ejecución</dt><dd>#{{ revision.ejecucion.pk }}</dd>
+    <dt>Estado</dt><dd>{{ revision.estado|informe_label }}</dd>
+    {% if revision.revisor %}<dt>Revisor</dt><dd>{{ revision.revisor.username }}</dd>{% endif %}
+    {% if revision.fecha_decision %}<dt>Fecha de decisión</dt><dd>{{ revision.fecha_decision }}</dd>{% endif %}
+    {% if revision.motivo %}<dt>Motivo</dt><dd>{{ revision.motivo|linebreaksbr }}</dd>{% endif %}
+  </dl>
+
+  {% if revision.ejecucion.estado == "fallida" %}
+    <section>
+      <h2>Fallo de la ejecución</h2>
+      <p>Etapa y causa: {{ revision.ejecucion.detalle_fallo }}</p>
+    </section>
+  {% endif %}
+
+  {% if revision.estado == "en_cola" %}
+    <form method="post" action="{% url 'review_start' revision.pk %}">
+      {% csrf_token %}
+      <button type="submit">Iniciar revisión</button>
+    </form>
+  {% endif %}
+
+  <section>
+    <h2>Aseveraciones y evidencia</h2>
+    {% for aseveracion in aseveraciones %}
+      <article>
+        <h3>Aseveración #{{ aseveracion.pk }}</h3>
+        <p>{{ aseveracion.texto|linebreaksbr }}</p>
+        <dl>
+          <dt>Procedencia</dt><dd>{{ aseveracion.procedencia }}</dd>
+          <dt>Certeza</dt><dd>{{ aseveracion.certeza }}</dd>
+          <dt>Verificación</dt><dd>{{ aseveracion.verificacion|informe_label }}</dd>
+          <dt>Fuente</dt><dd>{{ aseveracion.fuente_titulo|default:"Sin título registrado" }}</dd>
+          {% if aseveracion.fuente_doi %}<dt>DOI</dt><dd>{{ aseveracion.fuente_doi }}</dd>{% endif %}
+          {% if aseveracion.fuente_pmid %}<dt>PMID</dt><dd>{{ aseveracion.fuente_pmid }}</dd>{% endif %}
+          {% if aseveracion.fuente_url %}<dt>URL</dt><dd><a href="{{ aseveracion.fuente_url }}">{{ aseveracion.fuente_url }}</a></dd>{% endif %}
+          <dt>Pasaje de respaldo</dt><dd>{{ aseveracion.fuente_pasaje|default:"Sin pasaje registrado"|linebreaksbr }}</dd>
+        </dl>
+
+        {% if revision.estado == "en_revision" %}
+          {% include "informes/_review_layer_form.html" with capa="bibliografica" etiqueta="Revisión bibliográfica" estado_actual=aseveracion.revision_bibliografica %}
+          {% include "informes/_review_layer_form.html" with capa="estructural" etiqueta="Revisión estructural" estado_actual=aseveracion.revision_estructural %}
+          {% include "informes/_review_layer_form.html" with capa="mecanistica" etiqueta="Revisión mecanística" estado_actual=aseveracion.revision_mecanistica %}
+          <form method="post" action="{% url 'review_assertion_edit' revision.pk aseveracion.pk %}">
+            {% csrf_token %}
+            <label>Texto corregido
+              <textarea name="texto" required>{{ aseveracion.texto }}</textarea>
+            </label>
+            <label>Motivo de la corrección
+              <textarea name="motivo" required></textarea>
+            </label>
+            <button type="submit">Editar aseveración</button>
+          </form>
+        {% else %}
+          <p>Revisión bibliográfica: {{ aseveracion.revision_bibliografica|informe_label }}</p>
+          <p>Revisión estructural: {{ aseveracion.revision_estructural|informe_label }}</p>
+          <p>Revisión mecanística: {{ aseveracion.revision_mecanistica|informe_label }}</p>
+        {% endif %}
+
+        {% if aseveracion.ediciones.all %}
+          <h4>Historial de correcciones</h4>
+          {% for edicion in aseveracion.ediciones.all %}
+            <article>
+              <p>{{ edicion.fecha }} — {{ edicion.revisor.username|default:"Revisor eliminado" }}</p>
+              <p>Texto anterior: {{ edicion.texto_anterior|linebreaksbr }}</p>
+              <p>Texto nuevo: {{ edicion.texto_nuevo|linebreaksbr }}</p>
+              <p>Motivo: {{ edicion.motivo|linebreaksbr }}</p>
+            </article>
+          {% endfor %}
+        {% endif %}
+      </article>
+    {% empty %}
+      <p>Esta ejecución no tiene aseveraciones.</p>
+    {% endfor %}
+  </section>
+
+  {% if revision.estado == "en_revision" %}
+    <section>
+      <h2>Decisión de la revisión</h2>
+      <form method="post" action="{% url 'review_return' revision.pk %}">
+        {% csrf_token %}
+        <label>Motivo de la devolución
+          <textarea name="motivo" required></textarea>
+        </label>
+        <button type="submit">Devolver revisión</button>
+      </form>
+      <form method="post" action="{% url 'review_publish' revision.pk %}">
+        {% csrf_token %}
+        <button type="submit">Publicar informe</button>
+      </form>
+    </section>
+  {% endif %}
+{% endblock %}

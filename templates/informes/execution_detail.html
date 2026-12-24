@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% load informes_labels %}
+{% block content %}
+  <h1>Estado del análisis</h1>
+  <p>{{ ejecucion.version.producto.nombre }} — Versión {{ ejecucion.version.numero }}</p>
+  <p>Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+
+  {% if ejecucion.estado == "fallida" %}
+    <p role="status">Este análisis requiere atención. DatosCol revisará la incidencia; no es necesario que hagas nada más.</p>
+  {% endif %}
+
+  {% if revision_publicada %}
+    <section id="informe-publicado">
+      <h2>Informe publicado</h2>
+      <p>Estado de la revisión: {{ revision_publicada.estado|informe_label }}</p>
+      {% for aseveracion in aseveraciones %}
+        <article>
+          <h3>Aseveración</h3>
+          <p>{{ aseveracion.texto|linebreaksbr }}</p>
+          <dl>
+            <dt>Procedencia</dt>
+            <dd>{{ aseveracion.procedencia }}</dd>
+            <dt>Certeza</dt>
+            <dd>{{ aseveracion.certeza }}</dd>
+            <dt>Fuente</dt>
+            <dd>{{ aseveracion.fuente_titulo|default:"Sin título registrado" }}</dd>
+            {% if aseveracion.fuente_doi %}
+              <dt>DOI</dt>
+              <dd>{{ aseveracion.fuente_doi }}</dd>
+            {% endif %}
+            {% if aseveracion.fuente_pmid %}
+              <dt>PMID</dt>
+              <dd>{{ aseveracion.fuente_pmid }}</dd>
+            {% endif %}
+          </dl>
+        </article>
+      {% empty %}
+        <p>El informe publicado no contiene aseveraciones.</p>
+      {% endfor %}
+    </section>
+  {% else %}
+    <p>Las aseveraciones estarán disponibles cuando DatosCol publique el informe.</p>
+  {% endif %}
+{% endblock %}

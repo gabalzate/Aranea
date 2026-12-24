@@ -1,0 +1,232 @@
+"""Tenant-scoped owner pages and superuser-only DatosCol review pages."""
+
+from functools import wraps
+
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_GET, require_POST
+
+from productos.models import Version
+
+from .forms import AssertionEditForm, ReturnRevisionForm, ReviewLayerForm
+from .models import Aseveracion, EdicionAseveracion, EjecucionAnalisis, RevisionInforme
+from .pipeline import solicitar_diagnostico
+
+
+def superuser_required(view):
+    """Allow DatosCol superusers; authenticated company users receive 403."""
+
+    @wraps(view)
+    def check_superuser(request, *args, **kwargs):
+        if not request.user.is_superuser:
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+
+    return login_required(check_superuser)
+
+
+@login_required
+@require_POST
+def request_diagnosis(request, pk):
+    """Queue one idempotent diagnosis without running research inline."""
+    version = get_object_or_404(Version.objects.for_user(request.user), pk=pk)
+    try:
+        ejecucion = solicitar_diagnostico(version)
+    except ValueError:
+        messages.error(request, "Esta versión no admite una solicitud de análisis.")
+        return redirect("version_detail", pk=version.producto_id)
+    return redirect("ejecucion_detail", pk=ejecucion.pk)
+
+
+@login_required
+@require_GET
+def execution_detail(request, pk):
+    """Show only the owner's execution and only published report content."""
+    ejecucion = get_object_or_404(
+        EjecucionAnalisis.objects.for_user(request.user).select_related(
+            "version__producto"
+        ),
+        pk=pk,
+    )
+    revision_publicada = (
+        ejecucion.revisiones.filter(estado=RevisionInforme.Estado.PUBLICADA)
+        .order_by("-fecha_decision", "-pk")
+        .first()
+    )
+    aseveraciones = (
+        ejecucion.aseveraciones.order_by("pk") if revision_publicada else ()
+    )
+    return render(
+        request,
+        "informes/execution_detail.html",
+        {
+            "ejecucion": ejecucion,
+            "revision_publicada": revision_publicada,
+            "aseveraciones": aseveraciones,
+        },
+    )
+
+
+@superuser_required
+@require_GET
+def review_queue(request):
+    """List every company's active reviews, newest revision first."""
+    revisiones = (
+        RevisionInforme.objects.filter(
+            estado__in=(
+                RevisionInforme.Estado.EN_COLA,
+                RevisionInforme.Estado.EN_REVISION,
+            )
+        )
+        .select_related("empresa", "ejecucion__version__producto")
+        .order_by("-pk")
+    )
+    return render(
+        request, "informes/review_queue.html", {"revisiones": revisiones}
+    )
+
+
+@superuser_required
+@require_GET
+def review_detail(request, pk):
+    """Show all evidence, correction history and review layers."""
+    revision = get_object_or_404(
+        RevisionInforme.objects.select_related(
+            "empresa", "ejecucion__version__producto", "revisor"
+        ).prefetch_related("ejecucion__aseveraciones__ediciones__revisor"),
+        pk=pk,
+    )
+    return render(
+        request,
+        "informes/review_detail.html",
+        {
+            "revision": revision,
+            "aseveraciones": revision.ejecucion.aseveraciones.order_by("pk"),
+            "capas": ("bibliografica", "estructural", "mecanistica"),
+            "estados_capa": Aseveracion.Revision.choices,
+        },
+    )
+
+
+def _locked_revision(pk):
+    return get_object_or_404(RevisionInforme.objects.select_for_update(), pk=pk)
+
+
+def _revision_detail_redirect(revision):
+    return redirect("review_detail", pk=revision.pk)
+
+
+def _invalid_transition(request, revision):
+    messages.error(request, "La transición de estado no es válida para esta revisión.")
+    return _revision_detail_redirect(revision)
+
+
+def _require_en_revision(request, revision):
+    if revision.estado == RevisionInforme.Estado.EN_REVISION:
+        return True
+    messages.error(request, "La revisión debe estar en revisión para modificarla.")
+    return False
+
+
+def _revision_assertion(revision, assertion_pk):
+    return get_object_or_404(
+        Aseveracion, pk=assertion_pk, ejecucion=revision.ejecucion
+    )
+
+
+@superuser_required
+@require_POST
+@transaction.atomic
+def review_start(request, pk):
+    revision = _locked_revision(pk)
+    try:
+        revision.transition_to(RevisionInforme.Estado.EN_REVISION)
+    except ValueError:
+        return _invalid_transition(request, revision)
+    messages.success(request, "Revisión iniciada.")
+    return _revision_detail_redirect(revision)
+
+
+@superuser_required
+@require_POST
+@transaction.atomic
+def review_layer(request, pk, assertion_pk):
+    revision = _locked_revision(pk)
+    if not _require_en_revision(request, revision):
+        return _revision_detail_redirect(revision)
+    aseveracion = _revision_assertion(revision, assertion_pk)
+    form = ReviewLayerForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "La capa o el estado de revisión no son válidos.")
+        return _revision_detail_redirect(revision)
+    field_name = f"revision_{form.cleaned_data['capa']}"
+    setattr(aseveracion, field_name, form.cleaned_data["estado"])
+    aseveracion.save(update_fields=[field_name])
+    messages.success(request, "Estado de la capa de revisión actualizado.")
+    return _revision_detail_redirect(revision)
+
+
+@superuser_required
+@require_POST
+@transaction.atomic
+def review_assertion_edit(request, pk, assertion_pk):
+    revision = _locked_revision(pk)
+    if not _require_en_revision(request, revision):
+        return _revision_detail_redirect(revision)
+    aseveracion = _revision_assertion(revision, assertion_pk)
+    form = AssertionEditForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "El texto y el motivo de la corrección son obligatorios.")
+        return _revision_detail_redirect(revision)
+    texto_anterior = aseveracion.texto
+    aseveracion.texto = form.cleaned_data["texto"]
+    aseveracion.save(update_fields=["texto"])
+    EdicionAseveracion.objects.create(
+        empresa=aseveracion.empresa,
+        aseveracion=aseveracion,
+        revisor=request.user,
+        texto_anterior=texto_anterior,
+        texto_nuevo=aseveracion.texto,
+        motivo=form.cleaned_data["motivo"],
+    )
+    messages.success(request, "Aseveración corregida y cambio registrado.")
+    return _revision_detail_redirect(revision)
+
+
+@superuser_required
+@require_POST
+@transaction.atomic
+def review_return(request, pk):
+    revision = _locked_revision(pk)
+    form = ReturnRevisionForm(request.POST)
+    if not form.is_valid():
+        messages.error(request, "Debes indicar un motivo para devolver la revisión.")
+        return _revision_detail_redirect(revision)
+    try:
+        revision.transition_to(RevisionInforme.Estado.DEVUELTA)
+    except ValueError:
+        return _invalid_transition(request, revision)
+    revision.motivo = form.cleaned_data["motivo"]
+    revision.save(update_fields=["motivo"])
+    messages.success(request, "Revisión devuelta con el motivo indicado.")
+    return _revision_detail_redirect(revision)
+
+
+@superuser_required
+@require_POST
+@transaction.atomic
+def review_publish(request, pk):
+    revision = _locked_revision(pk)
+    try:
+        revision.transition_to(RevisionInforme.Estado.PUBLICADA)
+    except ValueError:
+        return _invalid_transition(request, revision)
+    revision.revisor = request.user
+    revision.fecha_decision = timezone.now()
+    revision.save(update_fields=["revisor", "fecha_decision"])
+    messages.success(request, "Informe publicado para la empresa.")
+    return _revision_detail_redirect(revision)

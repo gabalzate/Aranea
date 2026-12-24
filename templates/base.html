@@ -12,6 +12,9 @@
     <a href="{% url 'home' %}">ARANEA</a>
     {% if user.is_authenticated %}
       <span>{{ user.empresa.nombre }}</span>
+      {% if user.is_superuser %}
+        <a href="{% url 'review_queue' %}">Revisión de informes</a>
+      {% endif %}
       <form method="post" action="{% url 'logout' %}">
         {% csrf_token %}
         <button type="submit">Cerrar sesión</button>

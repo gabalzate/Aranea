@@ -1,0 +1,14 @@
+{% load informes_labels %}
+<form method="post" action="{% url 'review_layer' revision.pk aseveracion.pk %}">
+  {% csrf_token %}
+  <input type="hidden" name="capa" value="{{ capa }}">
+  <label>
+    {{ etiqueta }}
+    <select name="estado">
+      {% for value, label in estados_capa %}
+        <option value="{{ value }}" {% if value == estado_actual %}selected{% endif %}>{{ value|informe_label }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit">Guardar estado</button>
+</form>
