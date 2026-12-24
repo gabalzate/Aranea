@@ -182,6 +182,39 @@ class DiagnosisPipelineTests(InformesFixtureTestCase):
         self.assertEqual(revision.ejecucion, ejecucion)
         self.assertEqual(revision.empresa, self.empresa_a)
 
+    def test_stored_claim_captures_operation_and_parameter_dependencies(self):
+        from informes import models as informes_models
+        from informes.pipeline import ejecutar_diagnostico
+        from productos.models import Parametro
+
+        parametro = Parametro.objects.create(
+            nombre="Temperatura",
+            unidad="°C",
+            valor="80",
+            operacion=self.operacion_a,
+            empresa=self.empresa_a,
+        )
+        ejecucion = self.create_execution()
+        result = ResearchResult(
+            summary="Summary",
+            claims=[ResearchClaim(text="A general scientific claim.")],
+        )
+
+        ejecutar_diagnostico(ejecucion, research=lambda _question: result)
+
+        assertion = ejecucion.aseveraciones.get()
+        dependencias = informes_models.DependenciaAseveracion.objects.filter(
+            aseveracion=assertion
+        )
+        self.assertEqual(dependencias.count(), 2)
+        self.assertEqual(
+            dependencias.get(tipo="operacion").elemento_id,
+            self.operacion_a.pk,
+        )
+        dependencia_parametro = dependencias.get(tipo="parametro")
+        self.assertEqual(dependencia_parametro.elemento_id, parametro.pk)
+        self.assertEqual(dependencia_parametro.valor_snapshot, "80")
+
     def test_blocked_or_escalated_question_records_pending_without_sending(self):
         from informes.pipeline import ejecutar_diagnostico
 

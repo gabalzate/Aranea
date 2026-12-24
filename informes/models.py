@@ -197,6 +197,105 @@ class Aseveracion(models.Model):
         return max(certezas, key=order.__getitem__)
 
 
+class DependenciaAseveracion(models.Model):
+    """A published assertion's dependency and its value at capture time."""
+
+    class Tipo(models.TextChoices):
+        OPERACION = "operacion", "Operación"
+        PARAMETRO = "parametro", "Parámetro"
+        INGREDIENTE = "ingrediente", "Ingrediente"
+
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.CASCADE,
+        related_name="dependencias_aseveracion",
+    )
+    aseveracion = models.ForeignKey(
+        Aseveracion,
+        on_delete=models.CASCADE,
+        related_name="dependencias",
+    )
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    elemento_id = models.PositiveBigIntegerField()
+    valor_snapshot = models.TextField(blank=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("aseveracion", "tipo", "elemento_id"),
+                name="dependencia_aseveracion_elemento_unico",
+            )
+        ]
+        verbose_name = "dependencia de aseveracion"
+        verbose_name_plural = "dependencias de aseveraciones"
+
+    def __str__(self):
+        return f"{self.get_tipo_display()} de aseveración {self.aseveracion_id}"
+
+    def save(self, *args, **kwargs):
+        _check_parent_empresa(self, "aseveracion")
+        super().save(*args, **kwargs)
+
+
+class ReutilizacionConclusion(models.Model):
+    """The reuse decision for one source assertion and derived version."""
+
+    class Estado(models.TextChoices):
+        REUTILIZADA = "reutilizada", "Reutilizada"
+        REABIERTA = "reabierta", "Reabierta"
+
+    empresa = models.ForeignKey(
+        Empresa,
+        on_delete=models.CASCADE,
+        related_name="reutilizaciones_conclusiones",
+    )
+    aseveracion_origen = models.ForeignKey(
+        Aseveracion,
+        on_delete=models.CASCADE,
+        related_name="reutilizaciones_como_origen",
+    )
+    version_nueva = models.ForeignKey(
+        Version,
+        on_delete=models.CASCADE,
+        related_name="reutilizaciones_conclusiones",
+    )
+    estado = models.CharField(max_length=20, choices=Estado.choices)
+    fundamento = models.TextField()
+    aseveracion_nueva = models.ForeignKey(
+        Aseveracion,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="reutilizaciones_como_nueva",
+    )
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("aseveracion_origen", "version_nueva"),
+                name="reutilizacion_aseveracion_version_unica",
+            )
+        ]
+        verbose_name = "reutilizacion de conclusion"
+        verbose_name_plural = "reutilizaciones de conclusiones"
+
+    def __str__(self):
+        return (
+            f"Aseveración {self.aseveracion_origen_id} en "
+            f"{self.version_nueva}: {self.get_estado_display()}"
+        )
+
+    def save(self, *args, **kwargs):
+        _check_parent_empresa(self, "aseveracion_origen")
+        _check_parent_empresa(self, "version_nueva")
+        _check_parent_empresa(self, "aseveracion_nueva")
+        super().save(*args, **kwargs)
+
+
 class EdicionAseveracion(models.Model):
     """An immutable audit record of one reviewer correction (spec S1)."""
 

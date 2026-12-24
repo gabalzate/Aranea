@@ -19,6 +19,7 @@ from investigacion import (
 from productos.models import Operacion, Version
 
 from .models import Aseveracion, EjecucionAnalisis, RevisionInforme
+from .reutilizacion import capturar_dependencias
 
 Research = Callable[[str], ResearchResult]
 
@@ -100,7 +101,7 @@ def _private_context(version: Version) -> PrivateContext:
 
 
 def _pending_assertion(ejecucion, operacion, reason: str) -> Aseveracion:
-    return Aseveracion.objects.create(
+    aseveracion = Aseveracion.objects.create(
         empresa=ejecucion.empresa,
         ejecucion=ejecucion,
         operacion=operacion,
@@ -109,6 +110,8 @@ def _pending_assertion(ejecucion, operacion, reason: str) -> Aseveracion:
         certeza=Aseveracion.Certeza.HIPOTESIS,
         verificacion=Aseveracion.Verificacion.PENDING,
     )
+    capturar_dependencias(aseveracion)
+    return aseveracion
 
 
 def _citation_fields(verifications: list[CitationVerification]) -> dict:
@@ -158,7 +161,7 @@ def _store_claim(
     verified = (
         citation_fields["verificacion"] == Aseveracion.Verificacion.VERIFIED
     )
-    return Aseveracion.objects.create(
+    aseveracion = Aseveracion.objects.create(
         empresa=ejecucion.empresa,
         ejecucion=ejecucion,
         operacion=operacion,
@@ -171,6 +174,8 @@ def _store_claim(
         ),
         **citation_fields,
     )
+    capturar_dependencias(aseveracion)
+    return aseveracion
 
 
 def ejecutar_diagnostico(
