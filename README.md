@@ -150,8 +150,11 @@ Logged-in company users manage their products under `/productos/`:
   name required, quantity, unit, supplier and a maquila checkbox optional),
   ordered process steps (add, edit, remove, move up and move down; a step
   has a short type plus an optional free description shown under the type;
-  positions always stay consecutive) and, per step, parameters (add, edit,
-  remove; a value can be marked missing). A step executed by a third party
+  the type is optional too: the owner describes the step in their own words
+  and may leave the type empty, in which case the step is shown as
+  «Sin clasificar: ARANEA propondrá el tipo» until a later unit proposes a
+  type from the description; positions always stay consecutive) and, per
+  step, parameters (add, edit, remove; a value can be marked missing). A step executed by a third party
   (maquila) with a missing parameter is highlighted as pending. Saving keeps
   the version in `borrador`; nothing here freezes a version or runs an
   analysis.

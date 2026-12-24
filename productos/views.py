@@ -37,6 +37,15 @@ from productos.models import Ingrediente, Operacion, Parametro, Producto, Versio
 #: was not saved, and the per-field errors explain why.
 _NOT_SAVED = "Los datos no se guardaron: revisa los errores del formulario."
 
+#: Shown in place of an empty step type in confirmation messages (spec
+#: S10): the owner may leave the type empty and ARANEA proposes it later.
+_SIN_CLASIFICAR = "Sin clasificar"
+
+
+def _paso_nombre(operacion):
+    """The step's type, or the unclassified mark when it is empty."""
+    return operacion.tipo or _SIN_CLASIFICAR
+
 
 def _draft_version(producto):
     """The product's draft version; 404 when the product has none."""
@@ -227,7 +236,9 @@ def operacion_create(request, pk):
             operacion.orden = (last or 0) + 1
             operacion.save()
             operacion.version.renumber_operations()
-            messages.success(request, f"Paso añadido: {operacion.tipo}")
+            messages.success(
+                request, f"Paso añadido: {_paso_nombre(operacion)}"
+            )
             return redirect("version_detail", pk=pk)
         messages.error(request, _NOT_SAVED)
         return _render_draft(request, producto, operacion_form=form)
@@ -243,7 +254,9 @@ def operacion_edit(request, pk):
         form = OperacionForm(request.POST, instance=operacion)
         if form.is_valid():
             form.save()
-            messages.success(request, f"Paso editado: {operacion.tipo}")
+            messages.success(
+                request, f"Paso editado: {_paso_nombre(operacion)}"
+            )
             return redirect("version_detail", pk=producto.pk)
         messages.error(request, _NOT_SAVED)
     else:
@@ -262,7 +275,9 @@ def operacion_delete(request, pk):
     version = operacion.version
     producto_pk = version.producto_id
     if request.method == "POST":
-        messages.success(request, f"Paso eliminado: {operacion.tipo}")
+        messages.success(
+            request, f"Paso eliminado: {_paso_nombre(operacion)}"
+        )
         operacion.delete()
         version.renumber_operations()
     return redirect("version_detail", pk=producto_pk)

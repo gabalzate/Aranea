@@ -54,7 +54,7 @@
     <h2>Pasos del proceso</h2>
     {% for operacion, parametro_form, pendiente in pasos %}
       <div class="operacion">
-        <h3>Paso {{ operacion.orden }}: {{ operacion.tipo }}</h3>
+        <h3>Paso {{ operacion.orden }}: {% if operacion.tipo %}{{ operacion.tipo }}{% else %}<em>Sin clasificar: ARANEA propondrá el tipo</em>{% endif %}</h3>
         {% if operacion.descripcion %}
           <p class="descripcion">{{ operacion.descripcion|linebreaksbr }}</p>
         {% endif %}

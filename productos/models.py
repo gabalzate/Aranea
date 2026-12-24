@@ -149,16 +149,21 @@ class Ingrediente(models.Model):
 
 
 class Operacion(models.Model):
-    """A step of the transformation process of a version (spec S4, S9).
+    """A step of the transformation process of a version (spec S4, S9, S10).
 
-    `tipo` is a short operation type (for example "fermentación") and
+    `tipo` is a short operation type (for example "fermentación") and is
+    optional for the owner (spec S10): the owner describes the step in
+    their own words in `descripcion` and may leave `tipo` empty; the step
+    is then shown as unclassified and ARANEA proposes a type from the
+    description in a later unit. The column stays non-null and stores an
+    empty string for unclassified steps, so existing data never changes.
     `descripcion` is the optional free description of the step (spec S9).
     `orden` is the position of the step among the version's operations.
     `ejecutada_por_tercero` marks the maquila steps; `datos_aproximados`
     marks steps whose parameters come from a bibliographic estimate.
     """
 
-    tipo = models.TextField()
+    tipo = models.TextField(blank=True)
     descripcion = models.TextField(blank=True)
     orden = models.PositiveIntegerField()
     ejecutada_por_tercero = models.BooleanField(default=False)

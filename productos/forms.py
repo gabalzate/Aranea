@@ -23,9 +23,12 @@ class IngredienteForm(forms.ModelForm):
 
 
 class OperacionForm(forms.ModelForm):
-    """A process step: short type plus optional free description (spec S9).
+    """A process step: optional short type plus optional free description.
 
-    The position is managed with move up / move down, not with this form.
+    The type is optional (spec S10): the owner describes the step in
+    their own words and ARANEA proposes a type later, from a later unit
+    with the research agent. The position is managed with move up /
+    move down, not with this form.
     """
 
     class Meta:
@@ -36,7 +39,16 @@ class OperacionForm(forms.ModelForm):
             "ejecutada_por_tercero",
             "datos_aproximados",
         ]
-        labels = {"descripcion": "Descripción"}
+        labels = {
+            "tipo": "Tipo (opcional)",
+            "descripcion": "Descripción",
+        }
+        help_texts = {
+            "tipo": (
+                "Puedes dejarlo vacío: ARANEA propondrá el tipo a partir "
+                "de la descripción."
+            ),
+        }
 
 
 class ParametroForm(forms.ModelForm):

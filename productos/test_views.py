@@ -9,7 +9,9 @@ positions consecutive; a maquila step with a missing parameter is shown
 as pending on the draft page. The T4 additions: a Spanish confirmation
 message after every successful mutation, a "not saved" line on rejected
 forms (also inside the HTMX fragment), a Spanish interface and the
-optional step description (spec S7, S8, S9).
+optional step description (spec S7, S8, S9). The T5 additions: the step
+type is optional, the form carries a hint and an unclassified step is
+marked on the draft page (spec S10).
 """
 
 from datetime import date
@@ -781,3 +783,73 @@ class StepDescriptionTests(ScreensTestCase):
             reverse("version_detail", args=[self.producto_a.pk])
         )
         self.assertNotContains(response, 'class="descripcion"')
+
+
+class StepTypeOptionalTests(ScreensTestCase):
+    """The step type is optional; ARANEA proposes it later (spec S10)."""
+
+    def test_step_can_be_created_with_empty_type_and_description(self):
+        response = self.client.post(
+            reverse("operacion_create", args=[self.producto_a.pk]),
+            {"tipo": "", "descripcion": "Dejar la leche reposar una noche."},
+        )
+        self.assertRedirects(
+            response, reverse("version_detail", args=[self.producto_a.pk])
+        )
+        operacion = Operacion.objects.for_user(self.user_a).get(
+            descripcion="Dejar la leche reposar una noche."
+        )
+        self.assertEqual(operacion.tipo, "")
+        self.assertEqual(operacion.orden, 2)
+        self.assertEqual(operacion.version, self.version_a)
+        self.assertEqual(operacion.empresa, self.empresa_a)
+
+    def test_step_form_labels_the_type_as_optional_with_a_hint(self):
+        hint = "Puedes dejarlo vacío: ARANEA propondrá el tipo"
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertContains(response, "Tipo (opcional)")
+        self.assertContains(response, hint)
+        response = self.client.get(
+            reverse("operacion_edit", args=[self.operacion_a.pk])
+        )
+        self.assertContains(response, "Tipo (opcional)")
+        self.assertContains(response, hint)
+
+    def test_draft_page_marks_a_step_without_a_type(self):
+        Operacion.objects.filter(pk=self.operacion_a.pk).update(tipo="")
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertContains(
+            response, "Sin clasificar: ARANEA propondrá el tipo"
+        )
+
+    def test_draft_page_shows_a_step_with_a_type_as_before(self):
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertContains(response, "Paso 1: Tostado")
+        self.assertNotContains(response, "Sin clasificar")
+
+    def test_editing_a_step_keeps_an_empty_type_empty(self):
+        Operacion.objects.filter(pk=self.operacion_a.pk).update(tipo="")
+        response = self.client.post(
+            reverse("operacion_edit", args=[self.operacion_a.pk]),
+            {"tipo": "", "descripcion": "Reposar toda la noche."},
+        )
+        self.assertRedirects(
+            response, reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.operacion_a.refresh_from_db()
+        self.assertEqual(self.operacion_a.tipo, "")
+        self.assertEqual(self.operacion_a.descripcion, "Reposar toda la noche.")
+
+    def test_adding_a_step_without_type_confirms_without_an_empty_name(self):
+        response = self.client.post(
+            reverse("operacion_create", args=[self.producto_a.pk]),
+            {"tipo": "", "descripcion": "Reposar toda la noche."},
+            follow=True,
+        )
+        self.assertContains(response, "Paso añadido: Sin clasificar")
