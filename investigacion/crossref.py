@@ -28,12 +28,14 @@ def _author_name(author: dict[str, Any]) -> str:
 
 def _parse_work(item: dict[str, Any]) -> AcademicResult:
     titles = item.get("title") or []
+    venues = item.get("container-title") or []
     authors = [_author_name(author) for author in item.get("author", [])]
     doi = item.get("DOI")
     return AcademicResult(
         title=titles[0] if titles else "",
         authors=[author for author in authors if author],
         year=_year(item),
+        venue=venues[0] if venues else None,
         doi=doi,
         abstract=item.get("abstract"),
         source="Crossref",

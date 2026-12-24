@@ -7,12 +7,17 @@ from .http import AcademicSearchError
 from .models import AcademicResult
 from .openalex import OpenAlexClient
 from .pubmed import PubMedClient
+from .verifier import CitationClaim, CitationVerification, CitationVerifier, FieldDifference
 
 __all__ = [
     "AcademicResult",
     "AcademicSearchError",
+    "CitationClaim",
+    "CitationVerification",
+    "CitationVerifier",
     "CrossrefClient",
     "EuropePMCClient",
+    "FieldDifference",
     "OpenAlexClient",
     "PubMedClient",
     "Settings",

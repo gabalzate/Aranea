@@ -35,6 +35,7 @@ def _parse_summary(uid: str, record: dict[str, Any]) -> AcademicResult:
             if author.get("name")
         ],
         year=_year(record.get("pubdate", "")),
+        venue=record.get("fulljournalname") or record.get("source"),
         doi=doi,
         pmid=uid,
         source="PubMed",
@@ -68,3 +69,23 @@ class PubMedClient(BaseAcademicClient):
             _parse_summary(uid, result.get(uid, {}))
             for uid in result.get("uids", ids)
         ]
+
+    def resolve(self, pmid: str) -> AcademicResult:
+        """Resolve one PMID through NCBI's authoritative summary record."""
+
+        pmid = pmid.strip()
+        if not pmid:
+            raise ValueError("pmid must not be empty")
+        payload = self._get_json(
+            f"{EUTILITIES_URL}/esummary.fcgi",
+            {"db": "pubmed", "id": pmid, "retmode": "json"},
+        )
+        result = payload.get("result", {})
+        record = result.get(pmid)
+        if not isinstance(record, dict) or not record:
+            raise AcademicSearchError(
+                f"PubMed PMID {pmid} was not found",
+                source=self.source,
+                status_code=404,
+            )
+        return _parse_summary(pmid, record)
