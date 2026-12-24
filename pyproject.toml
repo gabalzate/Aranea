@@ -8,6 +8,7 @@ dependencies = [
     "httpx>=0.29.0",
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.4",
+    "pydantic-ai>=2.84.0",
 ]
 
 [tool.uv]

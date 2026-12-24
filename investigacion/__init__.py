@@ -15,6 +15,13 @@ from .http import AcademicSearchError
 from .models import AcademicResult
 from .openalex import OpenAlexClient
 from .pubmed import PubMedClient
+from .research import (
+    CandidateCitation,
+    ResearchClaim,
+    ResearchClients,
+    ResearchResult,
+    run_research,
+)
 from .verifier import CitationClaim, CitationVerification, CitationVerifier, FieldDifference
 
 __all__ = [
@@ -23,6 +30,7 @@ __all__ = [
     "CitationClaim",
     "CitationVerification",
     "CitationVerifier",
+    "CandidateCitation",
     "CrossrefClient",
     "EgressAction",
     "EgressDecision",
@@ -32,8 +40,12 @@ __all__ = [
     "OutboundPayload",
     "PrivateContext",
     "RecipeItem",
+    "ResearchClaim",
+    "ResearchClients",
+    "ResearchResult",
     "OpenAlexClient",
     "PubMedClient",
     "Settings",
     "get_settings",
+    "run_research",
 ]

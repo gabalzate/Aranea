@@ -9,6 +9,7 @@ from pathlib import Path
 
 
 DEFAULT_NAN_BASE_URL = "https://api.nan.builders/v1"
+DEFAULT_NAN_MODEL = "qwen4-max"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -18,6 +19,7 @@ class Settings:
 
     nan_api_key: str | None = field(default=None, repr=False)
     nan_base_url: str = DEFAULT_NAN_BASE_URL
+    nan_model: str = DEFAULT_NAN_MODEL
     openalex_mailto: str | None = None
 
     @property
@@ -69,5 +71,6 @@ def get_settings(
     return Settings(
         nan_api_key=value("NAN_API_KEY"),
         nan_base_url=value("NAN_BASE_URL", DEFAULT_NAN_BASE_URL),
+        nan_model=value("NAN_MODEL", DEFAULT_NAN_MODEL),
         openalex_mailto=value("OPENALEX_MAILTO"),
     )

@@ -5,10 +5,11 @@ Results use the Pydantic `AcademicResult` model. HTTP 429 and 5xx responses
 are retried up to three times with exponential backoff; permanent failures
 raise `AcademicSearchError`.
 
-`get_settings()` reads `NAN_API_KEY`, `NAN_BASE_URL` and `OPENALEX_MAILTO`
-from the environment, then from the project-root `.env`. Environment values
-win. `Settings.has_nan_api_key` checks key presence; the key is excluded from
-the settings representation and is never logged.
+`get_settings()` reads `NAN_API_KEY`, `NAN_BASE_URL`, `NAN_MODEL` and
+`OPENALEX_MAILTO` from the environment, then from the project-root `.env`.
+Environment values win. The NaN defaults are `https://api.nan.builders/v1`
+and `qwen4-max`. `Settings.has_nan_api_key` checks key presence; the key is
+excluded from the settings representation and is never logged.
 
 `EgressFilter` enforces the confidentiality boundary before inference. It
 allows general scientific terms, isolated operations, necessary intervals and
@@ -41,6 +42,19 @@ from investigacion import CitationClaim, CitationVerifier
 verification = CitationVerifier().verify(
     CitationClaim(doi="10.1000/example", title="Claimed title")
 )
+```
+
+`run_research(question)` sends an already de-identified scientific question to
+the configured NaN model through Pydantic AI. The caller must apply
+`EgressFilter` first. The agent can search OpenAlex, Crossref, Europe PMC and
+PubMed, and returns a `ResearchResult` containing a short summary, claims and
+candidate citations. Candidate citations are not authoritative: verify them
+with `CitationVerifier` before treating them as evidence.
+
+```python
+from investigacion import run_research
+
+result = run_research("What mechanisms contribute to kefir fermentation?")
 ```
 
 Run the deterministic suite without Django settings:
