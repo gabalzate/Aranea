@@ -18,7 +18,7 @@ deferred until the ontology layer is built.
 
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S5 | Writer: version comparison UI (two versions side by side: ingredients/quantities, process steps, published revisions history); tests | pending |
+| T1 | S1, S5 | Writer: version comparison UI (two versions side by side: ingredients/quantities, process steps, published revisions history); tests | done |
 | T2 | S2, S5 | Writer: screening table — SolicitudCribado/ParCribado models, export bundle with manifest, idempotent import with checksum; tests | pending |
 | T3 | S3, S5 | Writer: validation and lab table — Laboratorio/Muestra/ResultadoAnalitico models, lab PDF upload, measured results into review; tests | pending |
 | T4 | S4, S5 | Writer: evidence PDF with WeasyPrint, locked legends, approval gate and invalidation lock; tests | pending |
@@ -26,3 +26,4 @@ deferred until the ontology layer is built.
 ## Log
 
 - **L1** (2026-12-23) Created during the owner's authorized autonomous session. Composición, mejoras and atributos/declaraciones are deferred until the ontology/acervo layer (needs pgvector); derived-version conclusion reuse is deferred to its own unit.
+- **L2** (2026-12-23) T1 complete: tenant-scoped version comparison with deterministic ingredient/process diffs and published-revision history; 238 tests.
