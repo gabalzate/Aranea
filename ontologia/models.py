@@ -122,6 +122,9 @@ class TransformacionCompuesto(models.Model):
         null=True,
         blank=True,
     )
+    factor_retencion = models.DecimalField(
+        max_digits=12, decimal_places=6, null=True, blank=True
+    )
 
     class Meta:
         verbose_name = "transformación de compuesto"
