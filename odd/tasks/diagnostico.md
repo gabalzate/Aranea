@@ -21,7 +21,7 @@ the tenant isolation of `cuentas` and the `investigacion` package.
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
 | T1 | S3, S4, S5, S6 | Writer: `informes` models (EjecucionAnalisis, Aseveracion, RevisionInforme), migrations, tenant isolation, state enums and a certainty-inheritance helper; tests | done |
-| T2 | S1, S2, S7 | Writer: diagnosis pipeline — freeze version, run the research runner per operation, verify citations, store assertions, create the revision en_cola; tests | pending |
+| T2 | S1, S2, S7 | Writer: diagnosis pipeline — freeze version, run the research runner per operation, verify citations, store assertions, create the revision en_cola; tests | done |
 | T3 | S1, S4, S7 | Writer: DatosCol review queue — review each assertion with its source and passage, correct/return/approve, publish with audit; tests | pending |
 | T4 | S2 | Writer: derived-version reuse of conclusions whose dependencies remain valid; tests | pending |
 
@@ -29,3 +29,4 @@ the tenant isolation of `cuentas` and the `investigacion` package.
 
 - **L1** (2026-12-23) Created during the owner's authorized autonomous session to build the diagnosis loop after the research prototype (Fase 1) was completed.
 - **L2** (2026-12-23) T1 complete: the three tenant-scoped models with state transitions, review layers, certainty inheritance and superuser-only admin; 193 tests in the full suite.
+- **L3** (2026-12-23) T2 complete: the diagnosis pipeline (idempotent freeze, per-operation research through the egress filter and verifier, assertions, revision en_cola, failure recording) and the `diagnosticar` command; 204 tests. Publication and the review UI are T3.
