@@ -20,7 +20,7 @@ deferred until the ontology layer is built.
 | --- | --- | --- | --- |
 | T1 | S1, S5 | Writer: version comparison UI (two versions side by side: ingredients/quantities, process steps, published revisions history); tests | done |
 | T2 | S2, S5 | Writer: screening table — SolicitudCribado/ParCribado models, export bundle with manifest, idempotent import with checksum; tests | done |
-| T3 | S3, S5 | Writer: validation and lab table — Laboratorio/Muestra/ResultadoAnalitico models, lab PDF upload, measured results into review; tests | pending |
+| T3 | S3, S5 | Writer: validation and lab table — Laboratorio/Muestra/ResultadoAnalitico models, lab PDF upload, measured results into review; tests | done |
 | T4 | S4, S5 | Writer: evidence PDF with WeasyPrint, locked legends, approval gate and invalidation lock; tests | done |
 
 ## Log
@@ -29,3 +29,4 @@ deferred until the ontology layer is built.
 - **L2** (2026-12-23) T1 complete: tenant-scoped version comparison with deterministic ingredient/process diffs and published-revision history; 238 tests.
 - **L3** (2026-12-23) T4 complete: the evidence PDF app (WeasyPrint renders on this machine), tenant-scoped FichaEvidencia with approval/invalidation, locked legends, footer stamps, discarded-assertion exclusion and gated download; 251 tests.
 - **L4** (2026-12-23) T2 complete: the cribado app (tenant-scoped SolicitudCribado/ParCribado on frozen versions, ZIP export with manifest, checksummed idempotent CSV/JSON import, export/import commands); 265 tests. ontology_version_id is null in the manifest until the ontology layer; candidates are simple text labels until the attributes app.
+- **L5** (2026-12-23) T3 complete: the validacion app (lab registry, tenant-scoped Muestra/ResultadoAnalitico, validated PDF upload, measured claims into review with confirmada certainty, owner pages); 279 tests. The Decision-triggered assay request is deferred; muestras are created directly.
