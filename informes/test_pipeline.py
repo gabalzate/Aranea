@@ -1,0 +1,297 @@
+"""Tests for the diagnosis pipeline and its tenant-scoped command."""
+
+from datetime import date
+from io import StringIO
+from unittest import mock
+
+from django.core.management import call_command
+from django.core.management.base import CommandError
+
+from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
+from informes.tests import InformesFixtureTestCase
+from investigacion import (
+    AcademicResult,
+    CandidateCitation,
+    CitationClaim,
+    CitationVerification,
+    EgressAction,
+    EgressDecision,
+    ResearchClaim,
+    ResearchResult,
+)
+from productos.models import Ingrediente, Operacion, Version
+
+
+def research_result(text, doi):
+    return ResearchResult(
+        summary="A short research summary.",
+        claims=[
+            ResearchClaim(
+                text=text,
+                citations=[CandidateCitation(title=text, doi=doi)],
+            )
+        ],
+    )
+
+
+def verification_for(claim):
+    verified = claim.doi == "10.1000/verified"
+    canonical = AcademicResult(
+        title="Authoritative mixing study",
+        authors=["A. Researcher"],
+        doi=claim.doi,
+        abstract="A source-backed passage about the operation.",
+        source="Crossref",
+        source_url="https://doi.org/" + claim.doi,
+        retrieval_date=date.today(),
+    )
+    return CitationVerification(
+        status="verified" if verified else "mismatch",
+        claim=claim,
+        canonical=canonical,
+        detail="deterministic test verdict",
+    )
+
+
+class DiagnosisPipelineTests(InformesFixtureTestCase):
+    def setUp(self):
+        super().setUp()
+        Ingrediente.objects.create(
+            nombre="Cacao",
+            cantidad=70,
+            unidad="%",
+            proveedor="Proveedor Secreto",
+            version=self.version_a,
+            empresa=self.empresa_a,
+        )
+
+    def test_request_freezes_version_and_creates_one_pending_execution(self):
+        from informes.pipeline import solicitar_diagnostico
+
+        ejecucion = solicitar_diagnostico(self.version_a, origen="evaluacion")
+
+        self.version_a.refresh_from_db()
+        self.assertEqual(self.version_a.estado, Version.Estado.CONGELADA)
+        self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.PENDIENTE)
+        self.assertEqual(ejecucion.tipo, EjecucionAnalisis.Tipo.DIAGNOSTICO)
+        self.assertEqual(ejecucion.origen, "evaluacion")
+        self.assertEqual(ejecucion.version, self.version_a)
+        self.assertEqual(ejecucion.empresa, self.empresa_a)
+        self.assertEqual(EjecucionAnalisis.objects.count(), 1)
+
+    def test_duplicate_request_returns_the_same_execution(self):
+        from informes.pipeline import solicitar_diagnostico
+
+        first = solicitar_diagnostico(self.version_a)
+        second = solicitar_diagnostico(self.version_a, origen="demo")
+
+        self.assertEqual(second.pk, first.pk)
+        self.assertEqual(EjecucionAnalisis.objects.count(), 1)
+        self.assertEqual(second.origen, first.origen)
+
+    def test_failed_request_retries_the_same_frozen_version(self):
+        from informes.pipeline import solicitar_diagnostico
+
+        first = solicitar_diagnostico(self.version_a)
+        first.estado = EjecucionAnalisis.Estado.FALLIDA
+        first.save(update_fields=["estado"])
+
+        retry = solicitar_diagnostico(self.version_a)
+
+        self.assertNotEqual(retry.pk, first.pk)
+        self.assertEqual(retry.version, self.version_a)
+        self.assertEqual(retry.estado, EjecucionAnalisis.Estado.PENDIENTE)
+        self.version_a.refresh_from_db()
+        self.assertEqual(self.version_a.estado, Version.Estado.CONGELADA)
+
+    def test_request_rolls_back_freeze_when_execution_creation_fails(self):
+        from informes.pipeline import solicitar_diagnostico
+
+        with mock.patch.object(
+            EjecucionAnalisis.objects,
+            "create",
+            side_effect=RuntimeError("database unavailable"),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "database unavailable"):
+                solicitar_diagnostico(self.version_a)
+
+        self.version_a.refresh_from_db()
+        self.assertEqual(self.version_a.estado, Version.Estado.BORRADOR)
+        self.assertFalse(EjecucionAnalisis.objects.exists())
+
+    def test_execution_stores_verified_claims_and_queues_review(self):
+        from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
+
+        first = Operacion.objects.create(
+            tipo="Heating",
+            descripcion="first generic operation",
+            orden=1,
+            version=self.version_a,
+            empresa=self.empresa_a,
+        )
+        self.operacion_a.tipo = "Mixing"
+        self.operacion_a.descripcion = (
+            "Producto A and Empresa Alfa use Proveedor Secreto during "
+            "the second generic operation"
+        )
+        self.operacion_a.orden = 2
+        self.operacion_a.save()
+        questions = []
+
+        def fake_research(question):
+            questions.append(question)
+            if len(questions) == 1:
+                return research_result("Heat changes the matrix.", "10.1000/verified")
+            return research_result("Mixing changes the matrix.", "10.1000/mismatch")
+
+        ejecucion = solicitar_diagnostico(self.version_a)
+        with mock.patch("informes.pipeline.CitationVerifier") as verifier_class:
+            verifier_class.return_value.verify.side_effect = verification_for
+            revision = ejecutar_diagnostico(ejecucion, research=fake_research)
+
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.COMPLETADA)
+        self.assertEqual(len(questions), 2)
+        self.assertIn("first generic operation", questions[0])
+        self.assertIn("second generic operation", questions[1])
+        for private_name in ("Producto A", "Empresa Alfa", "Proveedor Secreto", "70 %"):
+            self.assertNotIn(private_name, " ".join(questions))
+
+        assertions = list(ejecucion.aseveraciones.order_by("pk"))
+        self.assertEqual(len(assertions), 2)
+        self.assertEqual(assertions[0].operacion, first)
+        self.assertEqual(assertions[1].operacion, self.operacion_a)
+        self.assertEqual(assertions[0].procedencia, "bibliografica")
+        self.assertEqual(assertions[0].verificacion, "verified")
+        self.assertEqual(assertions[0].certeza, Aseveracion.Certeza.PROBABLE)
+        self.assertEqual(assertions[0].fuente_doi, "10.1000/verified")
+        self.assertEqual(assertions[0].fuente_titulo, "Authoritative mixing study")
+        self.assertEqual(
+            assertions[0].fuente_url, "https://doi.org/10.1000/verified"
+        )
+        self.assertEqual(
+            assertions[0].fuente_pasaje,
+            "A source-backed passage about the operation.",
+        )
+        self.assertEqual(assertions[1].verificacion, "mismatch")
+        self.assertEqual(assertions[1].certeza, Aseveracion.Certeza.HIPOTESIS)
+        for assertion in assertions:
+            self.assertEqual(assertion.empresa, self.empresa_a)
+            self.assertEqual(assertion.revision_bibliografica, "pendiente")
+        self.assertEqual(revision.estado, RevisionInforme.Estado.EN_COLA)
+        self.assertEqual(revision.ejecucion, ejecucion)
+        self.assertEqual(revision.empresa, self.empresa_a)
+
+    def test_blocked_or_escalated_question_records_pending_without_sending(self):
+        from informes.pipeline import ejecutar_diagnostico
+
+        for action in (EgressAction.BLOCK, EgressAction.ESCALATE_INTERNAL_REVIEW):
+            with self.subTest(action=action):
+                ejecucion = self.create_execution()
+                research = mock.Mock()
+                decision = EgressDecision(
+                    action=action,
+                    reason="Internal privacy review required.",
+                )
+                with mock.patch(
+                    "informes.pipeline.EgressFilter.evaluate", return_value=decision
+                ):
+                    ejecutar_diagnostico(ejecucion, research=research)
+
+                research.assert_not_called()
+                assertion = ejecucion.aseveraciones.get()
+                self.assertEqual(assertion.operacion, self.operacion_a)
+                self.assertEqual(assertion.verificacion, "pending")
+                self.assertEqual(assertion.certeza, Aseveracion.Certeza.HIPOTESIS)
+                self.assertIn("Internal privacy review required", assertion.texto)
+                ejecucion.refresh_from_db()
+                self.assertEqual(
+                    ejecucion.estado, EjecucionAnalisis.Estado.COMPLETADA
+                )
+                self.assertEqual(ejecucion.revisiones.get().estado, "en_cola")
+
+    def test_research_exception_marks_execution_failed_with_cause(self):
+        from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
+
+        ejecucion = solicitar_diagnostico(self.version_a)
+
+        def failing_research(_question):
+            raise RuntimeError("research service unavailable")
+
+        with self.assertRaisesRegex(RuntimeError, "research service unavailable"):
+            ejecutar_diagnostico(ejecucion, research=failing_research)
+
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.FALLIDA)
+        self.assertIn("RuntimeError", ejecucion.detalle_fallo)
+        self.assertIn("research service unavailable", ejecucion.detalle_fallo)
+        self.assertFalse(ejecucion.revisiones.exists())
+
+    def test_company_b_cannot_trigger_or_read_company_a_execution(self):
+        from informes.pipeline import solicitar_diagnostico
+
+        ejecucion = solicitar_diagnostico(self.version_a)
+        with self.assertRaises(EjecucionAnalisis.DoesNotExist):
+            EjecucionAnalisis.objects.for_user(self.user_b).get(pk=ejecucion.pk)
+
+        with mock.patch("informes.pipeline.run_research") as live_research:
+            with self.assertRaises(CommandError) as context:
+                call_command(
+                    "diagnosticar",
+                    self.producto_a.pk,
+                    empresa=self.empresa_b.pk,
+                )
+        self.assertIn(str(self.producto_a.pk), str(context.exception))
+        live_research.assert_not_called()
+        self.assertEqual(EjecucionAnalisis.objects.count(), 1)
+
+
+class DiagnoseCommandTests(InformesFixtureTestCase):
+    def test_command_runs_end_to_end_and_prints_summary(self):
+        self.operacion_a.descripcion = "a generic mixing operation"
+        self.operacion_a.save()
+        result = ResearchResult(
+            summary="Summary",
+            claims=[ResearchClaim(text="A general scientific claim.")],
+        )
+        output = StringIO()
+
+        with mock.patch("informes.pipeline.run_research", return_value=result) as research:
+            call_command(
+                "diagnosticar",
+                self.producto_a.pk,
+                empresa=self.empresa_a.pk,
+                stdout=output,
+            )
+
+        research.assert_called_once()
+        ejecucion = EjecucionAnalisis.objects.get()
+        revision = ejecucion.revisiones.get()
+        summary = output.getvalue()
+        self.assertIn(f"Execution {ejecucion.pk}", summary)
+        self.assertIn("completada", summary)
+        self.assertIn("Assertions: 1", summary)
+        self.assertIn(f"Revision: {revision.pk}", summary)
+        self.version_a.refresh_from_db()
+        self.assertEqual(self.version_a.estado, Version.Estado.CONGELADA)
+
+    def test_command_uses_latest_version_when_no_draft_exists(self):
+        self.version_a.estado = Version.Estado.CONGELADA
+        self.version_a.save(update_fields=["estado"])
+        result = ResearchResult(summary="Summary", claims=[])
+
+        with mock.patch("informes.pipeline.run_research", return_value=result):
+            call_command(
+                "diagnosticar", self.producto_a.pk, empresa=self.empresa_a.pk
+            )
+
+        self.assertEqual(EjecucionAnalisis.objects.get().version, self.version_a)
+
+    def test_missing_product_has_clear_error_and_creates_nothing(self):
+        with self.assertRaises(CommandError) as context:
+            call_command(
+                "diagnosticar", 999999, empresa=self.empresa_a.pk
+            )
+
+        self.assertIn("999999", str(context.exception))
+        self.assertFalse(EjecucionAnalisis.objects.exists())
