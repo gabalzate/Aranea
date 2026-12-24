@@ -21,6 +21,8 @@ is isolated from every other company's.
 - **S7** (source: user feedback after the first real case, 2026-12-23) The user reported: «faltan indicadores de que se han hecho las cosas bien». After every successful save the user sees a confirmation of what was saved; after a rejected form, the reason is shown next to the fields.
 - **S8** (source: `docs/plan-desarrollo.md` §3.9 «Español únicamente», confirmed by the first real case) Every label, button, message and page title the user reads is in Spanish.
 - **S9** (source: first real case, product Kafir, 2026-12-23) The owner wrote the whole description of the step in the field meant for a short operation type. A process step has two fields: a short type (for example «fermentación») and a free description.
+- **S10** (source: user decision, 2026-12-23, reversing L11) «ARANEA debe proponer con base en lo que el dueño escribió». The owner describes each step in their own words; the operation type is optional. When it is empty the platform shows the step as unclassified and ARANEA proposes a type later, which the owner confirms. The proposal itself belongs to a later unit that has the research agent.
+- **S11** (source: user correction, 2026-12-23) «datoscol no es experto. SOlo revisa y valida». No person writes an expert diagnosis in advance. ARANEA produces the diagnosis from the scientific literature with verified citations; DatosCol checks that each claim is supported by its source passage.
 
 Out of scope for this slice (tracked in `docs/plan-trabajo.md`): company signup
 and the approval queue (U2.2), the cancellation lifecycle (U2.2), analysis,
@@ -35,6 +37,7 @@ diagnosis, ontology screens.
 | T3 | S3, S4 (Producto, Version, Ingrediente, Operacion, Parametro), S5 | Writer, part 1: `productos` models with non-null `empresa` FK, `TenantManager`, parent-empresa validation, renumbering helper, migration, model-level isolation tests | 4161017 |
 | T3 | S3 | Writer, part 2: HTMX screens for product list, product create/edit, draft version page with ingredients and ordered process steps with maquila marks and missing parameters; navigation link; view-level tests | b5f97df, c3f5877 |
 | T4 | S7, S8, S9 | Writer: confirmation messages after every successful mutation, Spanish interface, description field on process steps | a730331 |
+| T5 | S10 | Writer: operation type becomes optional; an unclassified step is shown as pending a proposal from ARANEA | pending |
 
 ## Log
 
@@ -49,3 +52,4 @@ diagnosis, ontology screens.
 - **L9** (2026-12-23) Native review of commit 868248a started (lineage `review-7d84de2c65f6a31c`) but stopped: no model is configured for the `review-risk` reviewer in the agent model routing configuration.
 - **L10** (2026-12-23) User loaded the first real case in the browser (company Test1, product Kafir, 2 ingredients, 1 step) and reported: «me hace falta interfaz gráfica, pero se que llegará a su momento. También faltan indicadores de que se han hecho las cosas bien». Decision by the parent: visual design is deferred to its own later unit; confirmation messages, Spanish labels and the step description are done now.
 - **L11** (2026-12-23) User: «el empresrio no debe tener todo el conocimiento del proceso biologico o quimico de su producto pues no es experto, para eso aranea debe buscar en la literatura científica y llenar esos vacios de conocimiento». The owner declares only what they do (ingredients, quantities, steps and their conditions); ARANEA investigates the chemistry and biology with verified citations; DatosCol writes the expected diagnosis only as a reference to check ARANEA. Asked whether the step type should become optional so ARANEA could propose it later, the user chose to keep the type required for the owner.
+- **L12** (2026-12-23) User, reversing L11: «datoscol no es experto. SOlo revisa y valida. Cambiare mi posición anterior ARANEA debe proponer con base en lo que el dueño escribió». Consequences: the operation type is optional for the owner and ARANEA proposes it (S10); no expected diagnosis is written in advance, and the reference for validating ARANEA is the literature it cites (S11). Unit UB.1 of `docs/plan-trabajo.md` is replaced accordingly.

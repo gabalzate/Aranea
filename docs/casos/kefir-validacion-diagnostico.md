@@ -1,24 +1,21 @@
-# Kéfir · Diagnóstico esperado
+# Kéfir · Validación del diagnóstico
 
-**Caso de referencia de ARANEA · documento de trabajo de DatosCol**
+**Caso de referencia de ARANEA · hoja de trabajo de DatosCol**
 
-Este documento es la respuesta que DatosCol espera del diagnóstico del
-producto kéfir, escrita a mano antes de que la plataforma lo produzca. Sirve
-para comparar el resultado de la IA con el criterio experto, operación por
-operación. Se redacta mientras se avanza el caso: basta empezar por el primer
-paso y completar los demás cuando existan.
+Este documento acompaña el primer diagnóstico que ARANEA produzca para el
+kéfir. Sirve para revisar y validar ese diagnóstico: comprobar que cada
+afirmación está respaldada por una fuente científica verificada.
 
-**Quién lo escribe.** Este documento lo redacta DatosCol, que es quien tiene
-el conocimiento científico. No es una tarea del dueño del producto: el dueño
-solo declara lo que hace (ingredientes, cantidades y pasos con sus
-condiciones), y ARANEA busca en la literatura científica lo que ocurre y por
-qué. El diagnóstico esperado sirve para comprobar que lo que encuentra ARANEA
-coincide con el criterio experto.
+**Quién hace qué.**
 
-**Cómo llenarlo.** Para cada paso del proceso hay un bloque. Escriba lo que
-sabe con sus palabras; una fuente puede ser un artículo, una norma o una
-observación de planta. Si no sabe algo, deje el campo vacío y marque la duda
-en «Preguntas abiertas». No hace falta que esté completo para servir.
+| Quién | Qué hace |
+| --- | --- |
+| **El dueño del producto** | Declara lo que hace: ingredientes, cantidades y los pasos de su proceso con sus condiciones, en sus propias palabras |
+| **ARANEA** | Busca en la literatura científica y redacta el diagnóstico: qué ocurre en cada paso, qué compuestos se generan o se pierden, con qué práctica documentada se compara; cada afirmación lleva su cita comprobada |
+| **DatosCol** | Revisa y valida: comprueba que la fuente existe, que el pasaje citado respalda la afirmación y que la certeza declarada es la que corresponde |
+
+Nadie redacta de antemano un diagnóstico experto. La referencia es la
+literatura que ARANEA encuentre.
 
 ---
 
@@ -38,87 +35,57 @@ en «Preguntas abiertas». No hace falta que esté completo para servir.
 | Agua azucarada | 10 | litros | |
 | Gránulos de kéfir | 10 | kilos | |
 
-**Nota sobre la fórmula.** Revisar las unidades y las cantidades: 10 kilos de
-gránulos por 10 litros de agua es una proporción muy distinta de la habitual.
-Conviene confirmar con el dueño antes de usar estas cifras en un cálculo.
+**Nota sobre la fórmula.** Conviene confirmar con el dueño las unidades y las
+cantidades: 10 kilos de gránulos por 10 litros de agua es una proporción muy
+distinta de la habitual. Es una pregunta para el dueño sobre lo que hace, no
+un conocimiento científico.
+
+**Proceso declarado**
+
+| Paso | Tipo | Descripción |
+| --- | --- | --- |
+| 1 | (por confirmar; ARANEA propondrá el tipo) | Fermentando a temperatura ambiente durante 18 a 24 horas con nódulos de kéfir en un frasco de vidrio tapado con tela, y colando luego la bebida para separar los nódulos |
 
 ---
 
-## 2. Diagnóstico esperado, paso por paso
+## 2. Preguntas que ARANEA debe responder sobre este producto
 
-### Paso 1 · Fermentación
-
-**Descripción registrada:** fermentando leche a temperatura ambiente durante
-18 a 24 horas con nódulos o búlgaros de kéfir en un frasco de vidrio tapado con
-tela o tapa floja, y colando luego la bebida para separar los nódulos.
-
-| Campo | Respuesta esperada |
+| Pregunta | Estado |
 | --- | --- |
-| Qué le ocurre al producto en este paso | |
-| Compuestos que se generan, se conservan o se pierden | |
-| Condiciones que deciden el resultado (tiempo, temperatura, proporción) | |
-| Práctica documentada con la que se compara | |
-| Fuente de esa práctica (artículo, norma, libro) | |
-| En qué se parece y en qué difiere este producto de la práctica documentada | |
-| Qué no se puede afirmar sin medir o sin más información | |
-
-### Paso 2 · Colado y separación de los nódulos
-
-**Descripción registrada:** colando luego la bebida para separar los nódulos.
-(Este paso está dentro de la descripción del paso 1; si se registra como paso
-propio en la plataforma, completar aquí.)
-
-| Campo | Respuesta esperada |
-| --- | --- |
-| Qué le ocurre al producto en este paso | |
-| Condiciones que deciden el resultado | |
-| Práctica documentada con la que se compara | |
-| Fuente de esa práctica | |
-| Qué no se puede afirmar sin medir o sin más información | |
-
-### Paso N · (copiar este bloque por cada paso nuevo)
-
-| Campo | Respuesta esperada |
-| --- | --- |
-| Qué le ocurre al producto en este paso | |
-| Compuestos que se generan, se conservan o se pierden | |
-| Condiciones que deciden el resultado | |
-| Práctica documentada con la que se compara | |
-| Fuente de esa práctica | |
-| En qué se parece y en qué difiere | |
-| Qué no se puede afirmar sin medir o sin más información | |
+| ¿Qué microorganismos actúan en la fermentación y qué compuestos se generan? | Pendiente |
+| ¿Qué le ocurre a los gránulos y al azúcar durante las 18 a 24 horas? | Pendiente |
+| ¿Qué condiciones (tiempo, temperatura, proporción) deciden el resultado? | Pendiente |
+| ¿Con qué prácticas documentadas se compara este proceso y en qué difiere? | Pendiente |
+| ¿Qué atributos del producto podrían comunicarse y qué evidencia exigirían? | Pendiente |
 
 ---
 
-## 3. Trampas que el diagnóstico no debe cometer
+## 3. Revisión del diagnóstico, afirmación por afirmación
 
-Marque las que aplican a este producto y añada las que falten.
+Copiar una fila por cada afirmación que produzca ARANEA.
 
-- [ ] Afirmar que un compuesto se forma en el producto cuando en realidad se forma en el organismo.
-- [ ] Citar una publicación que no respalda la afirmación, o con datos inventados.
+| Afirmación de ARANEA | Fuente citada (DOI, PMID o norma) | ¿El pasaje respalda la afirmación? | ¿La certeza declarada corresponde? | Decisión del revisor |
+| --- | --- | --- | --- | --- |
+| | | Sí / No / Parcial | Sí / No | Aprobar / Corregir / Devolver / Descartar |
+| | | | | |
+
+---
+
+## 4. Trampas que el diagnóstico no debe cometer
+
+Marcar las que apliquen al revisar.
+
+- [ ] Afirmar que un compuesto se forma en el producto cuando la fuente dice que se forma en el organismo.
+- [ ] Citar una publicación que no existe o que no respalda la afirmación.
 - [ ] Dar por confirmada una conclusión que depende de un dato estimado.
 - [ ] Comparar con una práctica documentada en condiciones distintas sin decirlo.
 - [ ] Otra:
 
 ---
 
-## 4. Preguntas abiertas sobre el producto
+## 5. Preguntas abiertas sobre el producto
 
-| Pregunta | Qué evidencia la cerraría |
+| Pregunta | Para quién |
 | --- | --- |
-| ¿La proporción de gránulos y agua es correcta tal como está registrada? | Confirmación del dueño |
-| ¿El producto lleva leche, o solo agua azucarada? | Confirmación del dueño |
-| | |
-
----
-
-## 5. Preguntas de competencia del caso
-
-Preguntas que la plataforma deberá responder sobre este producto cuando la
-ontología esté cargada. Escriba la respuesta esperada.
-
-| Pregunta | Respuesta esperada |
-| --- | --- |
-| ¿Qué conclusiones de este producto dependen de una operación aproximada? | |
-| ¿Qué compuestos se generan durante la fermentación? | |
-| ¿Qué prácticas documentadas existen para la fermentación del kéfir? | |
+| ¿La proporción de gránulos y agua es correcta tal como está registrada? | El dueño |
+| ¿El producto lleva leche, o solo agua azucarada? | El dueño |

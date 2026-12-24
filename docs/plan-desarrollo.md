@@ -379,9 +379,11 @@ automática.
 | 6 | Prototipo acotado de investigación y verificación de citas. Comparar respaldo, correcciones, tiempo y costo con los casos acordados | Después de la aprobación |
 | 7 | Primer recorrido común desde alta de producto hasta diagnóstico revisado. Luego ampliar hasta decisiones, validación cuando aplique y ficha para distribución | Después de la aprobación |
 
-**Aceptación del primer recorrido.** El primer producto de una empresa nueva
-aporta la referencia: DatosCol escribe su diagnóstico esperado operación por
-operación y el resultado se contrasta con ella. Un segundo producto de perfil
+**Aceptación del primer recorrido.** La referencia del primer producto de una
+empresa nueva es la literatura científica: cada afirmación del diagnóstico
+debe quedar respaldada por una fuente verificada, y DatosCol comprueba que el
+pasaje respalda la afirmación. Nadie redacta de antemano un diagnóstico
+experto. Un segundo producto de perfil
 distinto repite la prueba: los análisis de MANATA y KAMBV si su material vuelve
 a estar disponible, o bien otra empresa nueva. DatosCol debe poder
 registrar una operación nueva mediante el taller
@@ -427,8 +429,9 @@ para justo antes de la fase que la necesite.
    operativa y sin límite para los agregados de producto; revisión mensual a
    cargo de quien administra DatosCol.
 3. **Casos de referencia.** La definición empieza con una empresa y un producto
-   nuevos. El diagnóstico esperado lo escribe DatosCol a medida que avanza el
-   caso; los análisis previos de MANATA y KAMBV quedan como referencia opcional.
+   nuevos. La referencia es la literatura que ARANEA encuentre, con citas que
+   DatosCol comprueba; los análisis previos de MANATA y KAMBV quedan como
+   referencia opcional.
 
 ### 6.2 Técnicas
 

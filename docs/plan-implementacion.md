@@ -36,7 +36,7 @@ flowchart TD
    - **Operations & Parameters:** `TipoOperacion` and `Parametro` typical ranges—explicitly recording per range its source, expiration/validity, and applicability conditions (product category, stage, equipment) per [plan-desarrollo.md §3.4](./plan-desarrollo.md#34-datos-de-maquila-ausentes).
    - **Regulatory & Bibliographic:** `NormaAplicable` (INVIMA articles, conditions, thresholds, fees) and verified `Referencia` records.
 3. **Assemble the fixed Evaluation & Competency Suite:**
-   - **First real case** operation-by-operation expected diagnosis, written by DatosCol, with the known failure traps kept as checks (e.g. valerolactone colon formation; fabricated DOIs).
+   - **First real case** competency questions with the known failure traps kept as checks (e.g. valerolactone colon formation; fabricated DOIs). No expert diagnosis is written in advance: the reference is the scientific literature ARANEA finds, and DatosCol checks that each claim is supported by its source.
    - **Second product** with a different profile: the pilot material if it becomes available, otherwise another new company.
    - At least one route of the first case that completes *without* molecular docking.
    - Initial **Competency Questions** ([ontologia.md §6.6](./ontologia.md#66-preguntas-de-competencia)) with expected answers.
@@ -205,7 +205,7 @@ flowchart TD
 
 ### Step 3.6 — Vertical Slice Acceptance Gate ([plan-desarrollo.md §5 & §5.1](./plan-desarrollo.md#5-orden-de-trabajo-propuesto))
 Verify every acceptance test passes before starting Phase 4:
-- [ ] **First real case** end-to-end diagnosis matches the expected diagnosis written by DatosCol, operation by operation.
+- [ ] **First real case** end-to-end diagnosis: every claim is backed by a verified source whose passage the reviewer confirms.
 - [ ] **Second product** with a different profile completes its end-to-end diagnosis.
 - [ ] A new operation is added via *Taller de ontología* with zero code changes and its diagnosis is published.
 - [ ] **Cross-tenant test:** Company B uses a newly certified concept without recovering any private data from Company A via search, proposals, vectors, or exports.
