@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+  <h1>Registrar resultado analítico</h1>
+  <p>Muestra del lote {{ muestra.lote }} — {{ muestra.laboratorio.nombre }}</p>
+  <p>El resultado creará una aseveración medida y confirmada, y quedará en la cola de revisión de DatosCol.</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit" class="default">Registrar resultado y enviar a revisión</button>
+  </form>
+  <p><a href="{% url 'admin:validacion_muestra_change' muestra.pk %}">Volver a la muestra</a></p>
+{% endblock %}

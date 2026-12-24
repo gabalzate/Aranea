@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Muestra del lote {{ muestra.lote }}</h1>
+  <dl>
+    <dt>Versión</dt>
+    <dd>{{ muestra.version }}</dd>
+    <dt>Laboratorio elegido</dt>
+    <dd>{{ muestra.laboratorio.nombre }}</dd>
+    <dt>Lote</dt>
+    <dd>{{ muestra.lote }}</dd>
+    <dt>Estado</dt>
+    <dd>{{ muestra.get_estado_display }}</dd>
+    <dt>Fecha de envío</dt>
+    <dd>{{ muestra.fecha_envio|default:"Pendiente"|date:"d/m/Y" }}</dd>
+  </dl>
+  {% if muestra.informe_pdf %}
+    <p><a href="{% url 'validacion_muestra_informe' muestra.pk %}">Ver informe del laboratorio</a></p>
+  {% endif %}
+  <p><a href="{% url 'validacion_muestras' %}">Volver a validación</a></p>
+{% endblock %}

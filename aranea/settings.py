@@ -118,6 +118,7 @@ INSTALLED_APPS = [
     "informes.apps.InformesConfig",
     "cribado.apps.CribadoConfig",
     "evidencia.apps.EvidenciaConfig",
+    "validacion.apps.ValidacionConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -165,6 +166,10 @@ LOGOUT_REDIRECT_URL = "/"
 STATIC_URL = "static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = BASE_DIR / "staticfiles"
+
+# Laboratory report uploads
+MEDIA_ROOT = BASE_DIR / "media"
+MEDIA_URL = "media/"
 
 # Internationalization: the user-facing interface is Spanish only (spec
 # S8). With no LocaleMiddleware, Django's own texts (form errors, admin,

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+  <h1>Validación de laboratorio</h1>
+  <p>Consulta las muestras, los lotes y los informes recibidos. El laboratorio factura directamente a tu empresa.</p>
+  {% if muestras %}
+    <table>
+      <thead>
+        <tr>
+          <th>Versión</th>
+          <th>Lote</th>
+          <th>Laboratorio</th>
+          <th>Estado</th>
+          <th>Informe</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for muestra in muestras %}
+          <tr>
+            <td><a href="{% url 'validacion_muestra_detail' muestra.pk %}">{{ muestra.version }}</a></td>
+            <td>{{ muestra.lote }}</td>
+            <td>{{ muestra.laboratorio.nombre }}</td>
+            <td>{{ muestra.get_estado_display }}</td>
+            <td>
+              {% if muestra.informe_pdf %}
+                <a href="{% url 'validacion_muestra_informe' muestra.pk %}">Ver informe</a>
+              {% else %}
+                Pendiente
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p>Todavía no hay muestras solicitadas para tu empresa.</p>
+  {% endif %}
+{% endblock %}
