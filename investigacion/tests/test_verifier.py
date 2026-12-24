@@ -71,6 +71,33 @@ class CitationVerifierTests(unittest.TestCase):
         self.assertTrue(route.called)
 
     @respx.mock
+    def test_markup_in_authoritative_title_and_authors_does_not_cause_mismatch(self) -> None:
+        message = {
+            **CROSSREF_MESSAGE,
+            "title": [
+                "<i>Lactobacillus kefiranofaciens </i>WT-2B<sup>T</sup>"
+            ],
+            "author": [
+                {"given": "<i>Ada</i>", "family": "Lovelace"},
+                {"given": "Grace", "family": "<sup>Hopper</sup>"},
+            ],
+        }
+        respx.get(f"{CROSSREF_URL}/10.1000%2Fkefir").mock(
+            return_value=httpx.Response(200, json={"message": message})
+        )
+
+        result = CitationVerifier().verify(
+            CitationClaim(
+                doi=DOI,
+                title="Lactobacillus kefiranofaciens WT-2BT",
+                authors=["Ada Lovelace", "Grace Hopper"],
+            )
+        )
+
+        self.assertEqual(result.status, "verified")
+        self.assertEqual(result.differences, [])
+
+    @respx.mock
     def test_doi_with_different_claimed_authors_is_mismatch_with_both_values(self) -> None:
         respx.get(f"{CROSSREF_URL}/10.1000%2Fkefir").mock(
             return_value=httpx.Response(200, json={"message": CROSSREF_MESSAGE})

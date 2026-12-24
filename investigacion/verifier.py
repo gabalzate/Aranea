@@ -46,6 +46,12 @@ def _normalized_text(value: str) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", value.casefold(), flags=re.UNICODE).split())
 
 
+def _normalized_authoritative_text(value: str) -> str:
+    """Ignore presentational JATS/HTML tags in authoritative metadata."""
+
+    return _normalized_text(re.sub(r"<[^>]+>", "", value))
+
+
 class CitationVerifier:
     """Resolve identifiers and compare claims with source-backed metadata."""
 
@@ -118,7 +124,8 @@ class CitationVerifier:
         differences: list[FieldDifference] = []
         if (
             claim.title is not None
-            and _normalized_text(claim.title) != _normalized_text(canonical.title)
+            and _normalized_text(claim.title)
+            != _normalized_authoritative_text(canonical.title)
         ):
             differences.append(
                 FieldDifference(
@@ -129,7 +136,9 @@ class CitationVerifier:
             )
         if claim.authors is not None and [
             _normalized_text(author) for author in claim.authors
-        ] != [_normalized_text(author) for author in canonical.authors]:
+        ] != [
+            _normalized_authoritative_text(author) for author in canonical.authors
+        ]:
             differences.append(
                 FieldDifference(
                     field="authors",

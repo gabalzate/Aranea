@@ -22,6 +22,14 @@ from .research import (
     ResearchResult,
     run_research,
 )
+from .runner import (
+    ClaimVerifications,
+    ResearchPlan,
+    ResearchRunResult,
+    ResearchRunner,
+    SearchRecord,
+    StepCheckpoint,
+)
 from .verifier import CitationClaim, CitationVerification, CitationVerifier, FieldDifference
 
 __all__ = [
@@ -31,6 +39,7 @@ __all__ = [
     "CitationVerification",
     "CitationVerifier",
     "CandidateCitation",
+    "ClaimVerifications",
     "CrossrefClient",
     "EgressAction",
     "EgressDecision",
@@ -42,7 +51,12 @@ __all__ = [
     "RecipeItem",
     "ResearchClaim",
     "ResearchClients",
+    "ResearchPlan",
     "ResearchResult",
+    "ResearchRunResult",
+    "ResearchRunner",
+    "SearchRecord",
+    "StepCheckpoint",
     "OpenAlexClient",
     "PubMedClient",
     "Settings",

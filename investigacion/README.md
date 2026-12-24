@@ -31,7 +31,9 @@ The returned `AcademicResult` canonical citation contains only authoritative
 title, authors, year, venue, identifiers, source, source URL, retrieval date and
 any supporting abstract. Claimed text is never used to fill missing metadata.
 Case, punctuation and whitespace are ignored when comparing titles and the full
-ordered author list. A resolved record with different claimed metadata returns
+ordered author list. Presentational HTML/JATS tags in authoritative titles and
+author names are also ignored; the canonical citation retains the source text.
+A resolved record with different claimed metadata returns
 `mismatch` with both values in `differences`. Missing identifiers, not-found
 responses and resolver failures return `pending`; only successful authoritative
 resolution can return `verified`.
@@ -55,6 +57,26 @@ with `CitationVerifier` before treating them as evidence.
 from investigacion import run_research
 
 result = run_research("What mechanisms contribute to kefir fermentation?")
+```
+
+`ResearchRunner` splits a run into `plan`, `busqueda`, `sintesis` and
+`verificacion`. It writes one Pydantic-serialized JSON checkpoint per step under
+`<checkpoint_dir>/<task_id>/`, including inputs, outputs, model and prompt
+versions, timestamps, duration and token usage when available. Failed steps
+record their cause. A later `run()` with the same task id skips completed steps
+whose inputs and prompt version are unchanged; failed, incomplete and
+input-invalidated steps run again, with downstream steps invalidated in order.
+The caller must apply `EgressFilter` to the original question before inference.
+
+```python
+from investigacion import ResearchRunner
+
+runner = ResearchRunner()
+result = runner.run(
+    "research-task-1",
+    "What mechanisms contribute to kefir fermentation?",
+    "/path/to/checkpoints",
+)
 ```
 
 Run the deterministic suite without Django settings:
