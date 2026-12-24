@@ -11,6 +11,8 @@ superusers, and the secure configuration rules in aranea/settings.py.
 import importlib
 import os
 import sys
+import tempfile
+from pathlib import Path
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -217,6 +219,36 @@ class CreateSuperuserCommandTests(TestCase):
         self.assertEqual(user.empresa, self.empresa)
         self.assertTrue(user.check_password("secreto-1"))
 
+    def test_interactive_password_prompt_still_creates_a_usable_superuser(self):
+        with mock.patch(
+            "cuentas.management.commands.createsuperuser.Command._prompt_password",
+            return_value="secreto-interactivo",
+        ) as prompt:
+            call_command(
+                "createsuperuser",
+                username="operador-interactivo",
+                empresa="DatosCol",
+                interactive=True,
+            )
+        prompt.assert_called_once()
+        user = Usuario.objects.get(username="operador-interactivo")
+        self.assertTrue(user.is_superuser)
+        self.assertTrue(user.check_password("secreto-interactivo"))
+
+    def test_noinput_without_password_fails_and_creates_nothing(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("DJANGO_SUPERUSER_PASSWORD", None)
+            with self.assertRaisesRegex(CommandError, "DJANGO_SUPERUSER_PASSWORD"):
+                call_command(
+                    "createsuperuser",
+                    username="operador-sin-clave",
+                    empresa="DatosCol",
+                    interactive=False,
+                )
+        self.assertFalse(
+            Usuario.objects.filter(username="operador-sin-clave").exists()
+        )
+
     def test_unknown_company_exits_with_clear_error_and_creates_nothing(self):
         with self.assertRaises(CommandError) as ctx:
             call_command(
@@ -249,6 +281,56 @@ class SettingsRulesTests(TestCase):
         self.settings_module = settings_module
         self.env_debug = settings_module.env_debug
         self.resolve_secret_key = settings_module.resolve_secret_key
+
+    def assert_env_file_values(self, content, expected):
+        with tempfile.TemporaryDirectory() as directory:
+            env_path = Path(directory) / ".env"
+            env_path.write_text(content, encoding="utf-8")
+            with mock.patch.dict(os.environ, {}, clear=True):
+                self.settings_module.load_env_file(env_path)
+                for key, value in expected.items():
+                    with self.subTest(key=key):
+                        self.assertEqual(os.environ[key], value)
+
+    def test_env_file_strips_matched_double_quotes(self):
+        self.assert_env_file_values(
+            'QUOTED="alpha beta"\n', {"QUOTED": "alpha beta"}
+        )
+
+    def test_env_file_strips_matched_single_quotes(self):
+        self.assert_env_file_values(
+            "QUOTED='alpha \"beta\"'\n", {"QUOTED": 'alpha "beta"'}
+        )
+
+    def test_env_file_preserves_stray_quotes_on_unquoted_values(self):
+        self.assert_env_file_values(
+            (
+                'LEADING_DOUBLE="value\n'
+                'TRAILING_DOUBLE=value"\n'
+                "LEADING_SINGLE='value\n"
+                "TRAILING_SINGLE=value'\n"
+            ),
+            {
+                "LEADING_DOUBLE": '"value',
+                "TRAILING_DOUBLE": 'value"',
+                "LEADING_SINGLE": "'value",
+                "TRAILING_SINGLE": "value'",
+            },
+        )
+
+    def test_env_file_preserves_mixed_quoting(self):
+        self.assert_env_file_values(
+            'DOUBLE_SINGLE="value\'\nSINGLE_DOUBLE=\'value"\n',
+            {"DOUBLE_SINGLE": '"value\'', "SINGLE_DOUBLE": "'value\""},
+        )
+
+    def test_existing_environment_wins_over_env_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            env_path = Path(directory) / ".env"
+            env_path.write_text("SETTING=from-file\n", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"SETTING": "from-shell"}):
+                self.settings_module.load_env_file(env_path)
+                self.assertEqual(os.environ["SETTING"], "from-shell")
 
     def test_debug_is_false_unless_explicitly_enabled(self):
         for value in ("", "false", "off", "0", "no"):
@@ -293,6 +375,18 @@ class SettingsRulesTests(TestCase):
     def test_test_runs_get_the_development_key_without_env(self):
         key = self.resolve_secret_key({}, debug=False, testing=True)
         self.assertTrue(key.startswith("django-insecure-"))
+
+    def test_non_test_command_with_test_argument_enforces_signing_key(self):
+        env = {k: v for k, v in os.environ.items() if k != "DJANGO_SECRET_KEY"}
+        env["DJANGO_DEBUG"] = "false"
+        try:
+            with mock.patch.dict(os.environ, env, clear=True):
+                with mock.patch.object(sys, "argv", ["manage.py", "shell", "test"]):
+                    with self.assertRaises(ImproperlyConfigured) as ctx:
+                        importlib.reload(self.settings_module)
+                    self.assertIn("DJANGO_SECRET_KEY", str(ctx.exception))
+        finally:
+            importlib.reload(self.settings_module)
 
     def test_settings_module_fails_startup_when_misconfigured(self):
         env = {k: v for k, v in os.environ.items() if k != "DJANGO_SECRET_KEY"}

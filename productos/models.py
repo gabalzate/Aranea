@@ -4,11 +4,11 @@ Every model carries a non-null `empresa` foreign key and uses TenantManager
 from cuentas, so all reads and writes for company users go through
 objects.for_user(user) and only ever reach the user's own company's data
 (spec S5). Child models additionally validate on save() that their empresa
-matches their parent's, so a record can never be attached to another
-company's parent.
+matches their parent's. This application-level guard does not run for
+QuerySet.update(), bulk_create() or raw SQL; those paths bypass save().
 """
 
-from django.db import models
+from django.db import models, transaction
 
 from cuentas.managers import TenantManager
 from cuentas.models import Empresa
@@ -107,11 +107,12 @@ class Version(models.Model):
         Keeps the current relative order (by `orden`, then by primary key
         for ties) and only writes the operations whose position changes.
         """
-        operations = self.operaciones.order_by("orden", "pk")
-        for position, operation in enumerate(operations, start=1):
-            if operation.orden != position:
-                operation.orden = position
-                operation.save(update_fields=["orden"])
+        with transaction.atomic():
+            operations = self.operaciones.order_by("orden", "pk")
+            for position, operation in enumerate(operations, start=1):
+                if operation.orden != position:
+                    operation.orden = position
+                    operation.save(update_fields=["orden"])
 
 
 class Ingrediente(models.Model):

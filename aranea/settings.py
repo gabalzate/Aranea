@@ -26,8 +26,9 @@ _DEV_KEY_PREFIX = "django-insecure-"
 def load_env_file(path: Path) -> None:
     """Load KEY=VALUE lines from an optional .env file into the environment.
 
-    Empty lines and `#` comments are skipped. `os.environ.setdefault` keeps
-    any value already exported in the shell.
+    Empty lines and `#` comments are skipped. A matched pair of surrounding
+    single or double quotes is removed; unmatched quotes are preserved.
+    `os.environ.setdefault` keeps any value already exported in the shell.
     """
     if not path.is_file():
         return
@@ -36,7 +37,14 @@ def load_env_file(path: Path) -> None:
         if not line or line.startswith("#") or "=" not in line:
             continue
         key, _, value = line.partition("=")
-        os.environ.setdefault(key.strip(), value.strip().strip("'").strip('"'))
+        value = value.strip()
+        if (
+            len(value) >= 2
+            and value[0] == value[-1]
+            and value[0] in ("'", '"')
+        ):
+            value = value[1:-1]
+        os.environ.setdefault(key.strip(), value)
 
 
 def env_debug(env) -> bool:
@@ -81,7 +89,7 @@ DEBUG = env_debug(os.environ)
 # The test command (`uv run python manage.py test`) must work on a fresh
 # checkout with no deployment configuration; it only ever runs against
 # throwaway test databases and never serves traffic.
-RUNNING_TESTS = "test" in sys.argv
+RUNNING_TESTS = sys.argv[1:2] == ["test"]
 SECRET_KEY = resolve_secret_key(os.environ, debug=DEBUG, testing=RUNNING_TESTS)
 ALLOWED_HOSTS = [
     host.strip()

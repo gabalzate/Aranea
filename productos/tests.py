@@ -10,6 +10,7 @@ database rejects a null empresa.
 """
 
 from datetime import date
+from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -17,6 +18,7 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from cuentas.models import Empresa
+from productos import models as productos_models
 from productos.models import Ingrediente, Operacion, Parametro, Producto, Version
 
 Usuario = get_user_model()
@@ -136,6 +138,32 @@ class TenantIsolationTests(ProductosFixtureTestCase):
                 self.assertIn(record, model.objects.for_user(self.user_b))
                 self.assertNotIn(record, model.objects.for_user(self.user_a))
 
+    def test_scoped_create_rejects_another_companys_empresa(self):
+        before = Producto.objects.count()
+        with self.assertRaisesRegex(ValueError, "empresa"):
+            Producto.objects.for_user(self.user_b).create(
+                nombre="Producto indebido",
+                categoria="alimento",
+                objetivo="supermercado",
+                empresa=self.empresa_a,
+            )
+        self.assertEqual(Producto.objects.count(), before)
+
+    def test_scoped_bulk_create_rejects_another_companys_empresa(self):
+        before = Producto.objects.count()
+        with self.assertRaisesRegex(ValueError, "empresa"):
+            Producto.objects.for_user(self.user_b).bulk_create(
+                [
+                    Producto(
+                        nombre="Producto indebido",
+                        categoria="alimento",
+                        objetivo="supermercado",
+                        empresa=self.empresa_a,
+                    )
+                ]
+            )
+        self.assertEqual(Producto.objects.count(), before)
+
     def test_anonymous_users_see_no_records(self):
         for model, _, _ in self._chain():
             with self.subTest(model=model.__name__):
@@ -144,6 +172,14 @@ class TenantIsolationTests(ProductosFixtureTestCase):
 
 class EmpresaMismatchTests(ProductosFixtureTestCase):
     """A child record whose empresa differs from its parent's is rejected."""
+
+    def test_parent_guard_documentation_limits_the_guarantee_to_save(self):
+        documentation = productos_models.__doc__
+        self.assertIn("save()", documentation)
+        self.assertIn("QuerySet.update()", documentation)
+        self.assertIn("bulk_create()", documentation)
+        self.assertIn("raw SQL", documentation)
+        self.assertNotIn("never", documentation)
 
     def _producto_b(self):
         return Producto.objects.create(
@@ -236,6 +272,34 @@ class RenumberTests(ProductosFixtureTestCase):
         self.assertEqual(
             {op.pk: op.orden for op in version.operaciones.all()},
             {self.operacion_a.pk: 1, embalaje.pk: 2, mezclado.pk: 3, horneado.pk: 4},
+        )
+
+    def test_renumber_rolls_back_every_position_when_a_save_fails(self):
+        mezclado = Operacion.objects.create(
+            tipo="Mezclado", orden=5, version=self.version_a, empresa=self.empresa_a
+        )
+        embalaje = Operacion.objects.create(
+            tipo="Embalaje", orden=10, version=self.version_a, empresa=self.empresa_a
+        )
+        original_positions = {
+            self.operacion_a.pk: 1,
+            mezclado.pk: 5,
+            embalaje.pk: 10,
+        }
+        original_save = Operacion.save
+
+        def fail_on_last_operation(operation, *args, **kwargs):
+            if operation.pk == embalaje.pk:
+                raise RuntimeError("Forced renumbering failure")
+            return original_save(operation, *args, **kwargs)
+
+        with mock.patch.object(Operacion, "save", fail_on_last_operation):
+            with self.assertRaisesRegex(RuntimeError, "Forced renumbering failure"):
+                self.version_a.renumber_operations()
+
+        self.assertEqual(
+            {op.pk: op.orden for op in self.version_a.operaciones.all()},
+            original_positions,
         )
 
     def test_renumber_keeps_already_consecutive_positions(self):

@@ -58,9 +58,8 @@ class Command(CreatesuperuserCommand):
             action="store_false",
             dest="interactive",
             help=(
-                "Do not prompt for a password; set DJANGO_SUPERUSER_PASSWORD "
-                "instead. Without it the superuser cannot log in until a "
-                "password is set."
+                "Do not prompt for a password; DJANGO_SUPERUSER_PASSWORD "
+                "must be set instead."
             ),
         )
 
@@ -93,10 +92,8 @@ class Command(CreatesuperuserCommand):
         else:
             password = os.environ.get("DJANGO_SUPERUSER_PASSWORD")
             if not password:
-                self.stdout.write(
-                    "No password provided (set DJANGO_SUPERUSER_PASSWORD or "
-                    "run interactively); the superuser will not be able to "
-                    "log in until a password is set."
+                raise CommandError(
+                    "You must set DJANGO_SUPERUSER_PASSWORD or run interactively."
                 )
 
         self.UserModel._default_manager.db_manager(database).create_superuser(
