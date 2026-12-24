@@ -1,5 +1,7 @@
 """Shared, DatosCol-managed structured acervo models (Level 2)."""
 
+from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 
@@ -311,3 +313,219 @@ class ParametroRango(models.Model):
 
     def __str__(self):
         return f"{self.nombre_parametro} ({self.unidad})"
+
+
+class VersionOntologia(models.Model):
+    """A certifiable snapshot of dynamic ontology changes."""
+
+    class Estado(models.TextChoices):
+        CANDIDATA = "candidata", "Candidata"
+        ACTIVA = "activa", "Activa"
+        RETIRADA = "retirada", "Retirada"
+
+    numero = models.IntegerField(unique=True)
+    fecha = models.DateTimeField(auto_now_add=True)
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.CANDIDATA
+    )
+    cambios = models.TextField()
+    revisores = models.ManyToManyField(
+        settings.AUTH_USER_MODEL,
+        related_name="versiones_ontologia_revisadas",
+        blank=True,
+    )
+
+    class Meta:
+        ordering = ("numero",)
+        verbose_name = "versión de ontología"
+        verbose_name_plural = "versiones de ontología"
+
+    def __str__(self):
+        return f"Versión {self.numero} ({self.get_estado_display()})"
+
+
+class ConceptoQuerySet(models.QuerySet):
+    """Prevent bulk deletion from bypassing concept retirement."""
+
+    def delete(self):
+        if self.filter(estado__in=("activo", "retirado")).exists():
+            raise ValidationError(
+                "Los conceptos activos o retirados no se pueden eliminar."
+            )
+        return super().delete()
+
+
+class Concepto(models.Model):
+    """A multilingual concept belonging to one ontology version."""
+
+    class Estado(models.TextChoices):
+        CANDIDATO = "candidato", "Candidato"
+        ACTIVO = "activo", "Activo"
+        RETIRADO = "retirado", "Retirado"
+
+    nombre = models.CharField(max_length=200)
+    nombre_canonico_en = models.CharField(max_length=200, blank=True)
+    tipo = models.CharField(max_length=100)
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.CANDIDATO
+    )
+    version = models.ForeignKey(
+        VersionOntologia, on_delete=models.PROTECT, related_name="conceptos"
+    )
+    chebi_id = models.CharField("identificador ChEBI", max_length=50, blank=True)
+    foodon_id = models.CharField("identificador FoodOn", max_length=50, blank=True)
+    po2_id = models.CharField("identificador PO2", max_length=50, blank=True)
+    uniprot_id = models.CharField("identificador UniProt", max_length=50, blank=True)
+    pdb_id = models.CharField("identificador PDB", max_length=20, blank=True)
+    padre = models.ForeignKey(
+        "self",
+        on_delete=models.PROTECT,
+        related_name="hijos",
+        null=True,
+        blank=True,
+    )
+
+    objects = ConceptoQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = "concepto"
+        verbose_name_plural = "conceptos"
+
+    def __str__(self):
+        return self.nombre
+
+    def delete(self, using=None, keep_parents=False):
+        if self.estado in (self.Estado.ACTIVO, self.Estado.RETIRADO):
+            raise ValidationError(
+                "Los conceptos activos o retirados no se pueden eliminar."
+            )
+        return super().delete(using=using, keep_parents=keep_parents)
+
+
+class Sinonimo(models.Model):
+    """A Spanish or international synonym for a concept."""
+
+    concepto = models.ForeignKey(
+        Concepto, on_delete=models.CASCADE, related_name="sinonimos"
+    )
+    termino = models.CharField(max_length=200)
+    idioma = models.CharField(max_length=10, default="es")
+
+    class Meta:
+        verbose_name = "sinónimo"
+        verbose_name_plural = "sinónimos"
+
+    def __str__(self):
+        return f"{self.termino} ({self.concepto})"
+
+
+class Relacion(models.Model):
+    """A directed relationship versioned with the candidate ontology."""
+
+    concepto_origen = models.ForeignKey(
+        Concepto, on_delete=models.PROTECT, related_name="relaciones_origen"
+    )
+    concepto_destino = models.ForeignKey(
+        Concepto, on_delete=models.PROTECT, related_name="relaciones_destino"
+    )
+    tipo = models.CharField(max_length=100)
+    version = models.ForeignKey(
+        VersionOntologia, on_delete=models.PROTECT, related_name="relaciones"
+    )
+
+    class Meta:
+        verbose_name = "relación"
+        verbose_name_plural = "relaciones"
+
+    def __str__(self):
+        return f"{self.concepto_origen} → {self.concepto_destino} ({self.tipo})"
+
+
+class Propuesta(models.Model):
+    """A proposed term and its aggregate recurrence indicators."""
+
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        PRIORITARIA = "prioritaria", "Prioritaria"
+        ACEPTADA = "aceptada", "Aceptada"
+        FUSIONADA = "fusionada", "Fusionada"
+        RECHAZADA = "rechazada", "Rechazada"
+
+    termino = models.CharField(max_length=200)
+    definicion_sugerida = models.TextField()
+    evidencia = models.TextField()
+    conceptos_cercanos = models.TextField()
+    contador_apariciones = models.IntegerField(default=0)
+    productos_distintos = models.IntegerField(default=0)
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.PENDIENTE
+    )
+    motivo = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "propuesta"
+        verbose_name_plural = "propuestas"
+
+    def __str__(self):
+        return self.termino
+
+
+class AparicionPropuesta(models.Model):
+    """Deduplicate product appearances without a cross-application FK."""
+
+    propuesta = models.ForeignKey(
+        Propuesta, on_delete=models.CASCADE, related_name="apariciones"
+    )
+    producto_id = models.PositiveBigIntegerField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("propuesta", "producto_id"),
+                name="aparicion_propuesta_producto_unico",
+            )
+        ]
+        verbose_name = "aparición de propuesta"
+        verbose_name_plural = "apariciones de propuestas"
+
+    def __str__(self):
+        return f"{self.propuesta} en producto {self.producto_id}"
+
+
+class Contradiccion(models.Model):
+    """Two retained assertions awaiting an explicit human resolution."""
+
+    class Estado(models.TextChoices):
+        ABIERTA = "abierta", "Abierta"
+        RESUELTA = "resuelta", "Resuelta"
+
+    aseveracion_a_id = models.IntegerField()
+    aseveracion_b_id = models.IntegerField()
+    estado = models.CharField(
+        max_length=20, choices=Estado.choices, default=Estado.ABIERTA
+    )
+    resolucion = models.TextField(blank=True)
+
+    class Meta:
+        verbose_name = "contradicción"
+        verbose_name_plural = "contradicciones"
+
+    def __str__(self):
+        return (
+            f"Contradicción entre aseveraciones "
+            f"{self.aseveracion_a_id} y {self.aseveracion_b_id}"
+        )
+
+
+class PreguntaCompetencia(models.Model):
+    """A competency question every candidate version must answer."""
+
+    pregunta = models.TextField()
+    respuesta_esperada = models.TextField()
+
+    class Meta:
+        verbose_name = "pregunta de competencia"
+        verbose_name_plural = "preguntas de competencia"
+
+    def __str__(self):
+        return self.pregunta

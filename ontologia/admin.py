@@ -2,9 +2,12 @@
 
 from django.contrib import admin
 
+from .governance import guardar_borrador
 from .models import (
     CajaBusqueda,
     Compuesto,
+    Concepto,
+    Contradiccion,
     ControlRedocking,
     Diana,
     Estructura3D,
@@ -15,9 +18,14 @@ from .models import (
     NormaAplicable,
     OrigenCompuesto,
     ParametroRango,
+    PreguntaCompetencia,
+    Propuesta,
     Referencia,
+    Relacion,
+    Sinonimo,
     TipoOperacion,
     TransformacionCompuesto,
+    VersionOntologia,
 )
 
 
@@ -150,3 +158,77 @@ class ParametroRangoAdmin(AcervoAdmin):
     )
     list_filter = ("aprobado",)
     search_fields = ("nombre_parametro", "fuente", "condiciones_aplicacion")
+
+
+@admin.register(VersionOntologia)
+class VersionOntologiaAdmin(AcervoAdmin):
+    list_display = ("numero", "fecha", "estado")
+    list_filter = ("estado",)
+    readonly_fields = ("estado", "revisores")
+    search_fields = ("cambios",)
+
+
+class DraftAdminMixin:
+    """Route admin writes through the same draft governance as services."""
+
+    def save_model(self, request, obj, form, change):
+        guardar_borrador(obj)
+
+
+@admin.register(Concepto)
+class ConceptoAdmin(DraftAdminMixin, AcervoAdmin):
+    list_display = ("nombre", "tipo", "estado", "version", "padre")
+    list_filter = ("estado", "tipo")
+    exclude = ("estado", "version")
+    search_fields = (
+        "nombre",
+        "nombre_canonico_en",
+        "chebi_id",
+        "foodon_id",
+        "po2_id",
+        "uniprot_id",
+        "pdb_id",
+        "sinonimos__termino",
+    )
+
+
+@admin.register(Sinonimo)
+class SinonimoAdmin(AcervoAdmin):
+    list_display = ("termino", "idioma", "concepto")
+    list_filter = ("idioma",)
+    search_fields = ("termino", "concepto__nombre")
+
+
+@admin.register(Relacion)
+class RelacionAdmin(DraftAdminMixin, AcervoAdmin):
+    list_display = ("concepto_origen", "tipo", "concepto_destino", "version")
+    exclude = ("version",)
+    search_fields = (
+        "concepto_origen__nombre",
+        "concepto_destino__nombre",
+        "tipo",
+    )
+
+
+@admin.register(Propuesta)
+class PropuestaAdmin(AcervoAdmin):
+    list_display = (
+        "termino",
+        "contador_apariciones",
+        "productos_distintos",
+        "estado",
+    )
+    list_filter = ("estado",)
+    search_fields = ("termino", "definicion_sugerida", "conceptos_cercanos")
+
+
+@admin.register(Contradiccion)
+class ContradiccionAdmin(AcervoAdmin):
+    list_display = ("aseveracion_a_id", "aseveracion_b_id", "estado")
+    list_filter = ("estado",)
+
+
+@admin.register(PreguntaCompetencia)
+class PreguntaCompetenciaAdmin(AcervoAdmin):
+    list_display = ("pregunta", "respuesta_esperada")
+    search_fields = ("pregunta", "respuesta_esperada")
