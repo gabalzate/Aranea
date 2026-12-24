@@ -8,6 +8,13 @@ para comparar el resultado de la IA con el criterio experto, operación por
 operación. Se redacta mientras se avanza el caso: basta empezar por el primer
 paso y completar los demás cuando existan.
 
+**Quién lo escribe.** Este documento lo redacta DatosCol, que es quien tiene
+el conocimiento científico. No es una tarea del dueño del producto: el dueño
+solo declara lo que hace (ingredientes, cantidades y pasos con sus
+condiciones), y ARANEA busca en la literatura científica lo que ocurre y por
+qué. El diagnóstico esperado sirve para comprobar que lo que encuentra ARANEA
+coincide con el criterio experto.
+
 **Cómo llenarlo.** Para cada paso del proceso hay un bloque. Escriba lo que
 sabe con sus palabras; una fuente puede ser un artículo, una norma o una
 observación de planta. Si no sabe algo, deje el campo vacío y marque la duda
