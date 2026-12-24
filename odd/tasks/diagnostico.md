@@ -23,7 +23,7 @@ the tenant isolation of `cuentas` and the `investigacion` package.
 | T1 | S3, S4, S5, S6 | Writer: `informes` models (EjecucionAnalisis, Aseveracion, RevisionInforme), migrations, tenant isolation, state enums and a certainty-inheritance helper; tests | done |
 | T2 | S1, S2, S7 | Writer: diagnosis pipeline — freeze version, run the research runner per operation, verify citations, store assertions, create the revision en_cola; tests | done |
 | T3 | S1, S4, S7 | Writer: DatosCol review queue — review each assertion with its source and passage, correct/return/approve, publish with audit; tests | done |
-| T4 | S2 | Writer: derived-version reuse of conclusions whose dependencies remain valid; tests | pending |
+| T4 | S2 | Writer: derived-version reuse of conclusions whose dependencies remain valid; tests | done |
 
 ## Log
 
@@ -32,3 +32,4 @@ the tenant isolation of `cuentas` and the `investigacion` package.
 - **L3** (2026-12-23) T2 complete: the diagnosis pipeline (idempotent freeze, per-operation research through the egress filter and verifier, assertions, revision en_cola, failure recording) and the `diagnosticar` command; 204 tests. Publication and the review UI are T3.
 - **L4** (2026-12-23) T3 complete: the superuser-only review queue (three layers, corrections with audit, return, publication with reviewer/date), the owner trigger and status page, and the published-diagnosis view; 223 tests. Known gap: after freezing, the formula/process page (`productos.views._draft_version`) only renders `borrador` and returns 404 for the frozen version; a follow-up must show the current version read-only when frozen.
 - **L5** (2026-12-23) The frozen-version page fix landed (read-only current version, guarded mutations). A real kefir diagnosis ran end to end through the pipeline (`diagnosticar 1 --empresa Test1`): execution 1 completada, the version frozen, 9 assertions all with verified citations (certeza probable), revision 1 en_cola awaiting DatosCol review. The first run failed only because the informes migrations were not yet applied to the development database; applying them fixed it.
+- **L6** (2026-12-23) T4 complete: dependency-aware reuse (DependenciaAseveracion/ReutilizacionConclusion, dependency capture in the pipeline, evaluar_reutilizacion with transitive reopening); both §5.1 paper acceptance cases pass; 61 informes tests. The diagnosis feature (Fase 3) is complete.
