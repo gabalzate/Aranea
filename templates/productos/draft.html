@@ -15,7 +15,12 @@
   {% endif %}
   <h1>{{ producto.nombre }}</h1>
   <p>Categoría: {{ producto.categoria }} — Objetivo comercial: {{ producto.objetivo }}</p>
-  <p>Versión borrador {{ version.numero }} del {{ version.fecha }}</p>
+  {% if editable %}
+    <p>Versión borrador {{ version.numero }} del {{ version.fecha }}</p>
+  {% else %}
+    <p>Versión {{ version.numero }} del {{ version.fecha }}</p>
+    <p><strong>Versión congelada para análisis</strong>. Solo lectura.</p>
+  {% endif %}
   <p><a href="{% url 'producto_edit' producto.pk %}">Editar producto</a></p>
 
   {% with ejecucion=version.ejecuciones_analisis.last %}
@@ -25,10 +30,12 @@
         <p>Estado del análisis: {{ ejecucion.estado|informe_label }}</p>
         <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
       {% endif %}
-      <form method="post" action="{% url 'solicitar_diagnostico' version.pk %}">
-        {% csrf_token %}
-        <button type="submit">Solicitar análisis</button>
-      </form>
+      {% if editable %}
+        <form method="post" action="{% url 'solicitar_diagnostico' version.pk %}">
+          {% csrf_token %}
+          <button type="submit">Solicitar análisis</button>
+        </form>
+      {% endif %}
     </section>
   {% endwith %}
 
@@ -42,27 +49,31 @@
             {% if ingrediente.cantidad is not None %} — {{ ingrediente.cantidad }} {{ ingrediente.unidad }}{% endif %}
             {% if ingrediente.proveedor %} — proveedor: {{ ingrediente.proveedor }}{% endif %}
             {% if ingrediente.es_de_maquila %} — maquila{% endif %}
-            <a href="{% url 'ingrediente_edit' ingrediente.pk %}">Editar</a>
-            <form method="post" action="{% url 'ingrediente_delete' ingrediente.pk %}"
-                  hx-post="{% url 'ingrediente_delete' ingrediente.pk %}"
-                  hx-target="#draft" hx-swap="outerHTML"
-                  hx-confirm="¿Eliminar este ingrediente?">
-              {% csrf_token %}
-              <button type="submit">Eliminar</button>
-            </form>
+            {% if editable %}
+              <a href="{% url 'ingrediente_edit' ingrediente.pk %}">Editar</a>
+              <form method="post" action="{% url 'ingrediente_delete' ingrediente.pk %}"
+                    hx-post="{% url 'ingrediente_delete' ingrediente.pk %}"
+                    hx-target="#draft" hx-swap="outerHTML"
+                    hx-confirm="¿Eliminar este ingrediente?">
+                {% csrf_token %}
+                <button type="submit">Eliminar</button>
+              </form>
+            {% endif %}
           </li>
         {% endfor %}
       </ul>
     {% else %}
       <p>Aún no hay ingredientes.</p>
     {% endif %}
-    <form method="post" action="{% url 'ingrediente_create' producto.pk %}"
-          hx-post="{% url 'ingrediente_create' producto.pk %}"
-          hx-target="#draft" hx-swap="outerHTML">
-      {% csrf_token %}
-      {{ ingrediente_form.as_p }}
-      <button type="submit">Añadir ingrediente</button>
-    </form>
+    {% if editable %}
+      <form method="post" action="{% url 'ingrediente_create' producto.pk %}"
+            hx-post="{% url 'ingrediente_create' producto.pk %}"
+            hx-target="#draft" hx-swap="outerHTML">
+        {% csrf_token %}
+        {{ ingrediente_form.as_p }}
+        <button type="submit">Añadir ingrediente</button>
+      </form>
+    {% endif %}
   </section>
 
   <section id="operaciones">
@@ -83,56 +94,64 @@
             <li>
               {{ parametro.nombre }} ({{ parametro.unidad }}):
               {% if parametro.faltante %}faltante{% elif parametro.valor %}{{ parametro.valor }}{% else %}&mdash;{% endif %}
-              <a href="{% url 'parametro_edit' parametro.pk %}">Editar</a>
-              <form method="post" action="{% url 'parametro_delete' parametro.pk %}"
-                    hx-post="{% url 'parametro_delete' parametro.pk %}"
-                    hx-target="#draft" hx-swap="outerHTML"
-                    hx-confirm="¿Eliminar este parámetro?">
-                {% csrf_token %}
-                <button type="submit">Eliminar</button>
-              </form>
+              {% if editable %}
+                <a href="{% url 'parametro_edit' parametro.pk %}">Editar</a>
+                <form method="post" action="{% url 'parametro_delete' parametro.pk %}"
+                      hx-post="{% url 'parametro_delete' parametro.pk %}"
+                      hx-target="#draft" hx-swap="outerHTML"
+                      hx-confirm="¿Eliminar este parámetro?">
+                  {% csrf_token %}
+                  <button type="submit">Eliminar</button>
+                </form>
+              {% endif %}
             </li>
           {% endfor %}
         </ul>
-        <form method="post" action="{% url 'parametro_create' operacion.pk %}"
-              hx-post="{% url 'parametro_create' operacion.pk %}"
-              hx-target="#draft" hx-swap="outerHTML">
-          {% csrf_token %}
-          {{ parametro_form.as_p }}
-          <button type="submit">Añadir parámetro</button>
-        </form>
-        <p>
-          <form method="post" action="{% url 'operacion_move' operacion.pk 'up' %}"
-                hx-post="{% url 'operacion_move' operacion.pk 'up' %}"
+        {% if editable %}
+          <form method="post" action="{% url 'parametro_create' operacion.pk %}"
+                hx-post="{% url 'parametro_create' operacion.pk %}"
                 hx-target="#draft" hx-swap="outerHTML">
             {% csrf_token %}
-            <button type="submit">Subir</button>
+            {{ parametro_form.as_p }}
+            <button type="submit">Añadir parámetro</button>
           </form>
-          <form method="post" action="{% url 'operacion_move' operacion.pk 'down' %}"
-                hx-post="{% url 'operacion_move' operacion.pk 'down' %}"
-                hx-target="#draft" hx-swap="outerHTML">
-            {% csrf_token %}
-            <button type="submit">Bajar</button>
-          </form>
-          <a href="{% url 'operacion_edit' operacion.pk %}">Editar paso</a>
-          <form method="post" action="{% url 'operacion_delete' operacion.pk %}"
-                hx-post="{% url 'operacion_delete' operacion.pk %}"
-                hx-target="#draft" hx-swap="outerHTML"
-                hx-confirm="¿Eliminar este paso?">
-            {% csrf_token %}
-            <button type="submit">Eliminar paso</button>
-          </form>
-        </p>
+        {% endif %}
+        {% if editable %}
+          <p>
+            <form method="post" action="{% url 'operacion_move' operacion.pk 'up' %}"
+                  hx-post="{% url 'operacion_move' operacion.pk 'up' %}"
+                  hx-target="#draft" hx-swap="outerHTML">
+              {% csrf_token %}
+              <button type="submit">Subir</button>
+            </form>
+            <form method="post" action="{% url 'operacion_move' operacion.pk 'down' %}"
+                  hx-post="{% url 'operacion_move' operacion.pk 'down' %}"
+                  hx-target="#draft" hx-swap="outerHTML">
+              {% csrf_token %}
+              <button type="submit">Bajar</button>
+            </form>
+            <a href="{% url 'operacion_edit' operacion.pk %}">Editar paso</a>
+            <form method="post" action="{% url 'operacion_delete' operacion.pk %}"
+                  hx-post="{% url 'operacion_delete' operacion.pk %}"
+                  hx-target="#draft" hx-swap="outerHTML"
+                  hx-confirm="¿Eliminar este paso?">
+              {% csrf_token %}
+              <button type="submit">Eliminar paso</button>
+            </form>
+          </p>
+        {% endif %}
       </div>
     {% empty %}
       <p>Aún no hay pasos.</p>
     {% endfor %}
-    <form method="post" action="{% url 'operacion_create' producto.pk %}"
-          hx-post="{% url 'operacion_create' producto.pk %}"
-          hx-target="#draft" hx-swap="outerHTML">
-      {% csrf_token %}
-      {{ operacion_form.as_p }}
-      <button type="submit">Añadir paso</button>
-    </form>
+    {% if editable %}
+      <form method="post" action="{% url 'operacion_create' producto.pk %}"
+            hx-post="{% url 'operacion_create' producto.pk %}"
+            hx-target="#draft" hx-swap="outerHTML">
+        {% csrf_token %}
+        {{ operacion_form.as_p }}
+        <button type="submit">Añadir paso</button>
+      </form>
+    {% endif %}
   </section>
 </div>

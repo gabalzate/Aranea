@@ -41,22 +41,29 @@ _NOT_SAVED = "Los datos no se guardaron: revisa los errores del formulario."
 #: S10): the owner may leave the type empty and ARANEA proposes it later.
 _SIN_CLASIFICAR = "Sin clasificar"
 
+#: Shown when a formula/process mutation targets a non-draft version.
+_FROZEN_VERSION = "Una versión congelada no se puede editar."
+
 
 def _paso_nombre(operacion):
     """The step's type, or the unclassified mark when it is empty."""
     return operacion.tipo or _SIN_CLASIFICAR
 
 
-def _draft_version(producto):
-    """The product's draft version; 404 when the product has none."""
-    version = (
-        producto.versiones.filter(estado=Version.Estado.BORRADOR)
-        .order_by("-numero")
-        .first()
-    )
+def _current_version(producto):
+    """The product's latest version; 404 when the product has none."""
+    version = producto.versiones.order_by("-numero").first()
     if version is None:
-        raise Http404("The product has no draft version.")
+        raise Http404("The product has no version.")
     return version
+
+
+def _reject_frozen_version(request, version):
+    """Redirect a non-draft mutation to its read-only version page."""
+    if version.estado == Version.Estado.BORRADOR:
+        return None
+    messages.error(request, _FROZEN_VERSION)
+    return redirect("version_detail", pk=version.producto_id)
 
 
 def _render_draft(
@@ -71,7 +78,7 @@ def _render_draft(
     HTMX requests (the draft page's mutation forms) receive the #draft
     fragment only; plain requests receive the full page.
     """
-    version = _draft_version(producto)
+    version = _current_version(producto)
     pasos = []
     for operacion in version.operaciones.order_by("orden", "pk"):
         form = (parametro_forms or {}).get(operacion.pk) or ParametroForm()
@@ -83,6 +90,7 @@ def _render_draft(
     context = {
         "producto": producto,
         "version": version,
+        "editable": version.estado == Version.Estado.BORRADOR,
         "ingredientes": version.ingredientes.order_by("pk"),
         "pasos": pasos,
         "ingrediente_form": ingrediente_form or IngredienteForm(),
@@ -162,13 +170,17 @@ def version_detail(request, pk):
 
 @login_required
 def ingrediente_create(request, pk):
-    """Add an ingredient to the product's draft version."""
+    """Add an ingredient to the product's current draft version."""
     producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
+    version = _current_version(producto)
+    response = _reject_frozen_version(request, version)
+    if response is not None:
+        return response
     if request.method == "POST":
         form = IngredienteForm(request.POST)
         if form.is_valid():
             ingrediente = form.save(commit=False)
-            ingrediente.version = _draft_version(producto)
+            ingrediente.version = version
             ingrediente.empresa = producto.empresa
             ingrediente.save()
             messages.success(
@@ -187,6 +199,9 @@ def ingrediente_edit(request, pk):
         Ingrediente.objects.for_user(request.user), pk=pk
     )
     producto = ingrediente.version.producto
+    response = _reject_frozen_version(request, ingrediente.version)
+    if response is not None:
+        return response
     if request.method == "POST":
         form = IngredienteForm(request.POST, instance=ingrediente)
         if form.is_valid():
@@ -212,6 +227,9 @@ def ingrediente_delete(request, pk):
         Ingrediente.objects.for_user(request.user), pk=pk
     )
     producto_pk = ingrediente.version.producto_id
+    response = _reject_frozen_version(request, ingrediente.version)
+    if response is not None:
+        return response
     if request.method == "POST":
         messages.success(
             request, f"Ingrediente eliminado: {ingrediente.nombre}"
@@ -222,13 +240,17 @@ def ingrediente_delete(request, pk):
 
 @login_required
 def operacion_create(request, pk):
-    """Append a process step at the end of the draft version."""
+    """Append a process step at the end of the current draft version."""
     producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
+    version = _current_version(producto)
+    response = _reject_frozen_version(request, version)
+    if response is not None:
+        return response
     if request.method == "POST":
         form = OperacionForm(request.POST)
         if form.is_valid():
             operacion = form.save(commit=False)
-            operacion.version = _draft_version(producto)
+            operacion.version = version
             operacion.empresa = producto.empresa
             last = operacion.version.operaciones.aggregate(
                 last=Max("orden")
@@ -250,6 +272,9 @@ def operacion_edit(request, pk):
     """Edit a process step of the user's company (not its position)."""
     operacion = get_object_or_404(Operacion.objects.for_user(request.user), pk=pk)
     producto = operacion.version.producto
+    response = _reject_frozen_version(request, operacion.version)
+    if response is not None:
+        return response
     if request.method == "POST":
         form = OperacionForm(request.POST, instance=operacion)
         if form.is_valid():
@@ -274,6 +299,9 @@ def operacion_delete(request, pk):
     operacion = get_object_or_404(Operacion.objects.for_user(request.user), pk=pk)
     version = operacion.version
     producto_pk = version.producto_id
+    response = _reject_frozen_version(request, version)
+    if response is not None:
+        return response
     if request.method == "POST":
         messages.success(
             request, f"Paso eliminado: {_paso_nombre(operacion)}"
@@ -290,6 +318,9 @@ def operacion_move(request, pk, direction):
     operacion = get_object_or_404(Operacion.objects.for_user(request.user), pk=pk)
     if direction not in ("up", "down"):
         raise Http404("Steps can only be moved up or down.")
+    response = _reject_frozen_version(request, operacion.version)
+    if response is not None:
+        return response
     pasos = list(operacion.version.operaciones.order_by("orden", "pk"))
     index = pasos.index(operacion)
     if direction == "up" and index > 0:
@@ -316,6 +347,9 @@ def parametro_create(request, pk):
     """Add a parameter to a step of the user's company."""
     operacion = get_object_or_404(Operacion.objects.for_user(request.user), pk=pk)
     producto = operacion.version.producto
+    response = _reject_frozen_version(request, operacion.version)
+    if response is not None:
+        return response
     if request.method == "POST":
         form = ParametroForm(request.POST)
         if form.is_valid():
@@ -337,6 +371,9 @@ def parametro_edit(request, pk):
     """Edit a parameter of the user's company."""
     parametro = get_object_or_404(Parametro.objects.for_user(request.user), pk=pk)
     producto = parametro.operacion.version.producto
+    response = _reject_frozen_version(request, parametro.operacion.version)
+    if response is not None:
+        return response
     if request.method == "POST":
         form = ParametroForm(request.POST, instance=parametro)
         if form.is_valid():
@@ -358,6 +395,9 @@ def parametro_delete(request, pk):
     """Remove a parameter of the user's company (POST only)."""
     parametro = get_object_or_404(Parametro.objects.for_user(request.user), pk=pk)
     producto_pk = parametro.operacion.version.producto_id
+    response = _reject_frozen_version(request, parametro.operacion.version)
+    if response is not None:
+        return response
     if request.method == "POST":
         messages.success(request, f"Parámetro eliminado: {parametro.nombre}")
         parametro.delete()

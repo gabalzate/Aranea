@@ -21,6 +21,7 @@ from django.test import Client, TestCase
 from django.urls import reverse
 
 from cuentas.models import Empresa
+from informes.pipeline import solicitar_diagnostico
 from productos.models import Ingrediente, Operacion, Parametro, Producto, Version
 
 Usuario = get_user_model()
@@ -853,3 +854,177 @@ class StepTypeOptionalTests(ScreensTestCase):
             follow=True,
         )
         self.assertContains(response, "Paso añadido: Sin clasificar")
+
+
+class CurrentVersionTests(ScreensTestCase):
+    """The formula page shows the latest version, whatever its state."""
+
+    def test_latest_version_is_used_even_when_it_is_frozen(self):
+        latest = Version.objects.create(
+            numero=2,
+            estado=Version.Estado.CONGELADA,
+            fecha=date.today(),
+            producto=self.producto_a,
+            empresa=self.empresa_a,
+        )
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["version"], latest)
+        self.assertContains(response, "Versión congelada para análisis")
+
+    def test_product_without_any_version_returns_404(self):
+        producto = Producto.objects.create(
+            nombre="Sin fórmula",
+            categoria="alimento",
+            objetivo="pruebas",
+            empresa=self.empresa_a,
+        )
+        response = self.client.get(reverse("version_detail", args=[producto.pk]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_draft_page_still_shows_all_mutation_controls(self):
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk])
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Solicitar análisis")
+        for url in (
+            reverse("ingrediente_create", args=[self.producto_a.pk]),
+            reverse("ingrediente_edit", args=[self.ingrediente_a.pk]),
+            reverse("ingrediente_delete", args=[self.ingrediente_a.pk]),
+            reverse("operacion_create", args=[self.producto_a.pk]),
+            reverse("operacion_edit", args=[self.operacion_a.pk]),
+            reverse("operacion_delete", args=[self.operacion_a.pk]),
+            reverse("operacion_move", args=[self.operacion_a.pk, "up"]),
+            reverse("operacion_move", args=[self.operacion_a.pk, "down"]),
+            reverse("parametro_create", args=[self.operacion_a.pk]),
+            reverse("parametro_edit", args=[self.parametro_a.pk]),
+            reverse("parametro_delete", args=[self.parametro_a.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertContains(response, url)
+
+
+class FrozenVersionTests(ScreensTestCase):
+    """A diagnosed version remains visible but cannot be mutated."""
+
+    frozen_message = "Una versión congelada no se puede editar."
+
+    def setUp(self):
+        super().setUp()
+        self.ejecucion = solicitar_diagnostico(self.version_a)
+        self.version_a.refresh_from_db()
+
+    def _formula_state(self):
+        return tuple(
+            list(model.objects.order_by("pk").values())
+            for model in (Ingrediente, Operacion, Parametro)
+        )
+
+    def test_frozen_page_is_read_only_and_shows_analysis_status(self):
+        response = self.client.get(
+            reverse("version_detail", args=[self.producto_a.pk]),
+            headers={"HX-Request": "true"},
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Versión congelada para análisis")
+        self.assertContains(response, "Estado del análisis: Pendiente")
+        self.assertContains(
+            response, reverse("ejecucion_detail", args=[self.ejecucion.pk])
+        )
+        self.assertContains(response, "Cacao")
+        self.assertContains(response, "Tostado")
+        self.assertContains(response, "Temperatura")
+        self.assertNotContains(response, "<form")
+        self.assertNotContains(response, "Solicitar análisis")
+        for url in (
+            reverse("ingrediente_edit", args=[self.ingrediente_a.pk]),
+            reverse("operacion_edit", args=[self.operacion_a.pk]),
+            reverse("parametro_edit", args=[self.parametro_a.pk]),
+        ):
+            with self.subTest(url=url):
+                self.assertNotContains(response, url)
+
+    def test_every_frozen_mutation_url_rejects_post_and_saves_nothing(self):
+        Operacion.objects.create(
+            tipo="Mezclado",
+            orden=2,
+            version=self.version_a,
+            empresa=self.empresa_a,
+        )
+        cases = (
+            (
+                "add ingredient",
+                reverse("ingrediente_create", args=[self.producto_a.pk]),
+                {"nombre": "Azucar", "cantidad": "30", "unidad": "g"},
+            ),
+            (
+                "edit ingredient",
+                reverse("ingrediente_edit", args=[self.ingrediente_a.pk]),
+                {"nombre": "Cacao organico", "cantidad": "70", "unidad": "g"},
+            ),
+            (
+                "delete ingredient",
+                reverse("ingrediente_delete", args=[self.ingrediente_a.pk]),
+                {},
+            ),
+            (
+                "add step",
+                reverse("operacion_create", args=[self.producto_a.pk]),
+                {"tipo": "Envasado", "descripcion": "Envasar al vacío."},
+            ),
+            (
+                "edit step",
+                reverse("operacion_edit", args=[self.operacion_a.pk]),
+                {"tipo": "Tostado suave", "descripcion": "Tostar con cuidado."},
+            ),
+            (
+                "delete step",
+                reverse("operacion_delete", args=[self.operacion_a.pk]),
+                {},
+            ),
+            (
+                "move step",
+                reverse("operacion_move", args=[self.operacion_a.pk, "down"]),
+                {},
+            ),
+            (
+                "add parameter",
+                reverse("parametro_create", args=[self.operacion_a.pk]),
+                {"nombre": "Tiempo", "unidad": "min", "valor": "20"},
+            ),
+            (
+                "edit parameter",
+                reverse("parametro_edit", args=[self.parametro_a.pk]),
+                {"nombre": "Temperatura", "unidad": "C", "valor": "160"},
+            ),
+            (
+                "delete parameter",
+                reverse("parametro_delete", args=[self.parametro_a.pk]),
+                {},
+            ),
+        )
+        before = self._formula_state()
+        detail_url = reverse("version_detail", args=[self.producto_a.pk])
+        for name, url, data in cases:
+            with self.subTest(name=name):
+                response = self.client.post(url, data, follow=True)
+                self.assertEqual(response.redirect_chain, [(detail_url, 302)])
+                self.assertContains(response, self.frozen_message)
+                self.assertEqual(self._formula_state(), before)
+
+    def test_frozen_edit_form_urls_redirect_without_editing(self):
+        before = self._formula_state()
+        detail_url = reverse("version_detail", args=[self.producto_a.pk])
+        for url in (
+            reverse("ingrediente_edit", args=[self.ingrediente_a.pk]),
+            reverse("operacion_edit", args=[self.operacion_a.pk]),
+            reverse("parametro_edit", args=[self.parametro_a.pk]),
+        ):
+            with self.subTest(url=url):
+                response = self.client.get(url, follow=True)
+                self.assertEqual(response.redirect_chain, [(detail_url, 302)])
+                self.assertContains(response, self.frozen_message)
+                self.assertEqual(self._formula_state(), before)
