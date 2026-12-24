@@ -18,11 +18,12 @@ gather evidence; decisions register investment and trigger screening or assays.
 
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S1, S6 | Writer: composition engine (quantity carry-through with acervo transformations, provenance/certainty inheritance) storing results and assertions into review; tests | pending |
-| T2 | S3, S6 | Writer: OpcionMejora model and research-backed improvement options ranked by explicit criteria, into review; tests | pending |
-| T3 | S4, S6 | Writer: AtributoCandidato/Declaracion/Hipotesis models, candidate generation from acervo/norms with per-candidate evidence requirements, into review; tests | pending |
-| T4 | S5, S6 | Writer: Decision model with the range rule, triggering a screening request or lab assay; tests | pending |
+| T1 | S1, S6 | Writer: composition engine (quantity carry-through with acervo transformations, provenance/certainty inheritance) storing results and assertions into review; tests | 35186cc |
+| T2 | S3, S6 | Writer: OpcionMejora model and research-backed improvement options ranked by explicit criteria, into review; tests | 35186cc |
+| T3 | S4, S6 | Writer: AtributoCandidato/Declaracion/Hipotesis models, candidate generation from acervo/norms with per-candidate evidence requirements, into review; tests | 35186cc |
+| T4 | S5, S6 | Writer: Decision model with the range rule, triggering a screening request or lab assay; tests | 35186cc |
 
 ## Log
 
 - **L1** (2026-12-23) Created during the owner's authorized autonomous session («Sigue por favor, luego haremos la revisión»). The ontology/acervo layer is built; this loop uses it. pgvector semantic search remains deferred.
+- **L2** (2026-12-23) T1–T4 complete (commit 35186cc): the scientific decision loop — composition (quantity carry-through with acervo transformations, certainty inheritance), improvements (ranked research-backed options), attributes/declarations/hypotheses (norm-driven candidates with per-candidate evidence paths), and decisions (range rule, triggering screening or assays). All tenant-scoped and routed through review; 343 tests confirmed together, decisiones verified at app level.
