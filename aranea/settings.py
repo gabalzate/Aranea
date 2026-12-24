@@ -115,6 +115,7 @@ INSTALLED_APPS = [
     # from django.contrib.auth (earlier apps win command-name clashes).
     "cuentas.apps.CuentasConfig",
     "productos.apps.ProductosConfig",
+    "informes.apps.InformesConfig",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
