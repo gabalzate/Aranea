@@ -248,6 +248,56 @@ class DatosColReviewViewTests(InformesViewsFixtureTestCase):
             with self.subTest(text=text):
                 self.assertContains(response, text)
 
+    def test_detail_renders_verified_https_source_as_clickable_link(self):
+        revision = self.create_queued_revision()
+        aseveracion = revision.ejecucion.aseveraciones.get()
+        source_url = "https://doi.org/10.1000/verified"
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("review_detail", args=[revision.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Verificada")
+        self.assertContains(
+            response,
+            f'<a href="{source_url}">{source_url}</a>',
+            html=True,
+        )
+
+    def test_detail_does_not_link_javascript_source_url(self):
+        revision = self.create_queued_revision()
+        aseveracion = revision.ejecucion.aseveraciones.get()
+        source_url = "javascript:alert(1)"
+        aseveracion.fuente_url = source_url
+        aseveracion.save(update_fields=["fuente_url"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("review_detail", args=[revision.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, source_url)
+        self.assertContains(response, "enlace no disponible")
+        self.assertNotContains(response, f'href="{source_url}"')
+        aseveracion.refresh_from_db()
+        self.assertEqual(aseveracion.fuente_url, source_url)
+
+    def test_detail_does_not_link_data_source_url(self):
+        revision = self.create_queued_revision()
+        aseveracion = revision.ejecucion.aseveraciones.get()
+        source_url = "data:text/plain,hello"
+        aseveracion.fuente_url = source_url
+        aseveracion.save(update_fields=["fuente_url"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("review_detail", args=[revision.pk]))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, source_url)
+        self.assertContains(response, "enlace no disponible")
+        self.assertNotContains(response, f'href="{source_url}"')
+        aseveracion.refresh_from_db()
+        self.assertEqual(aseveracion.fuente_url, source_url)
+
     def test_start_review_uses_the_model_transition(self):
         revision = self.create_queued_revision()
         self.begin_review(revision)

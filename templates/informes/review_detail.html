@@ -41,7 +41,18 @@
           <dt>Fuente</dt><dd>{{ aseveracion.fuente_titulo|default:"Sin título registrado" }}</dd>
           {% if aseveracion.fuente_doi %}<dt>DOI</dt><dd>{{ aseveracion.fuente_doi }}</dd>{% endif %}
           {% if aseveracion.fuente_pmid %}<dt>PMID</dt><dd>{{ aseveracion.fuente_pmid }}</dd>{% endif %}
-          {% if aseveracion.fuente_url %}<dt>URL</dt><dd><a href="{{ aseveracion.fuente_url }}">{{ aseveracion.fuente_url }}</a></dd>{% endif %}
+          {% if aseveracion.fuente_url %}
+            <dt>URL</dt>
+            <dd>
+              {% with safe_url=aseveracion.fuente_url|safe_source_url %}
+                {% if safe_url %}
+                  <a href="{{ safe_url }}">{{ aseveracion.fuente_url }}</a>
+                {% else %}
+                  {{ aseveracion.fuente_url }} (enlace no disponible)
+                {% endif %}
+              {% endwith %}
+            </dd>
+          {% endif %}
           <dt>Pasaje de respaldo</dt><dd>{{ aseveracion.fuente_pasaje|default:"Sin pasaje registrado"|linebreaksbr }}</dd>
         </dl>
 

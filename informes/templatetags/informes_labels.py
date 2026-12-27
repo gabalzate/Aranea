@@ -1,5 +1,7 @@
 """Spanish labels for internal report and verification state values."""
 
+from urllib.parse import urlsplit
+
 from django import template
 
 register = template.Library()
@@ -28,3 +30,15 @@ _LABELS = {
 def informe_label(value):
     """Translate a stored state value without changing its public code."""
     return _LABELS.get(value, value)
+
+
+@register.filter
+def safe_source_url(value):
+    """Return only HTTP(S) source URLs for use as link targets."""
+    if not value:
+        return ""
+    try:
+        scheme = urlsplit(str(value)).scheme.lower()
+    except (TypeError, ValueError):
+        return ""
+    return value if scheme in {"http", "https"} else ""
