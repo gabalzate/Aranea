@@ -151,6 +151,7 @@ class DiagnosisPipelineTests(InformesFixtureTestCase):
 
         ejecucion.refresh_from_db()
         self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.COMPLETADA)
+        self.assertEqual(ejecucion.intentos, 1)
         self.assertEqual(len(questions), 2)
         self.assertIn("first generic operation", questions[0])
         self.assertIn("second generic operation", questions[1])
@@ -298,6 +299,71 @@ class DiagnosisPipelineTests(InformesFixtureTestCase):
         self.assertIn("RuntimeError", ejecucion.detalle_fallo)
         self.assertIn("research service unavailable", ejecucion.detalle_fallo)
         self.assertFalse(ejecucion.revisiones.exists())
+
+    def test_failed_execution_resumes_from_the_first_pending_operation(self):
+        from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
+
+        self.operacion_a.tipo = "Heating"
+        self.operacion_a.descripcion = "first generic operation"
+        self.operacion_a.orden = 1
+        self.operacion_a.save()
+        second = Operacion.objects.create(
+            tipo="Cooling",
+            descripcion="second generic operation",
+            orden=2,
+            version=self.version_a,
+            empresa=self.empresa_a,
+        )
+        ejecucion = solicitar_diagnostico(self.version_a)
+        calls = 0
+
+        def fail_on_second_operation(_question):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise RuntimeError("research service unavailable")
+            return ResearchResult(
+                summary="Summary",
+                claims=[ResearchClaim(text="First operation claim.")],
+            )
+
+        with self.assertRaisesRegex(RuntimeError, "research service unavailable"):
+            ejecutar_diagnostico(ejecucion, research=fail_on_second_operation)
+
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.FALLIDA)
+        self.assertIn("research service unavailable", ejecucion.detalle_fallo)
+        first_assertion = ejecucion.aseveraciones.get(operacion=self.operacion_a)
+        self.assertEqual(ejecucion.aseveraciones.count(), 1)
+        self.assertFalse(ejecucion.revisiones.exists())
+
+        resumed_research = mock.Mock(
+            return_value=ResearchResult(
+                summary="Summary",
+                claims=[ResearchClaim(text="Second operation claim.")],
+            )
+        )
+        revision = ejecutar_diagnostico(ejecucion, research=resumed_research)
+
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.COMPLETADA)
+        self.assertEqual(ejecucion.intentos, 2)
+        resumed_research.assert_called_once()
+        self.assertIn("second generic operation", resumed_research.call_args.args[0])
+        self.assertEqual(
+            ejecucion.aseveraciones.filter(operacion=self.operacion_a).count(), 1
+        )
+        self.assertEqual(
+            ejecucion.aseveraciones.get(operacion=self.operacion_a).pk,
+            first_assertion.pk,
+        )
+        self.assertEqual(ejecucion.aseveraciones.filter(operacion=second).count(), 1)
+        self.assertEqual(ejecucion.aseveraciones.count(), 2)
+        self.assertEqual(revision.estado, RevisionInforme.Estado.EN_COLA)
+        self.assertEqual(
+            ejecucion.revisiones.filter(estado=RevisionInforme.Estado.EN_COLA).count(),
+            1,
+        )
 
     def test_company_b_cannot_trigger_or_read_company_a_execution(self):
         from informes.pipeline import solicitar_diagnostico

@@ -232,6 +232,13 @@ class StateTransitionTests(InformesFixtureTestCase):
                 ejecucion.refresh_from_db()
                 self.assertEqual(ejecucion.estado, terminal)
 
+    def test_execution_accepts_retry_from_fallida(self):
+        model = informes_models.EjecucionAnalisis
+        ejecucion = self.create_execution(estado=model.Estado.FALLIDA)
+        ejecucion.transition_to(model.Estado.EJECUTANDO)
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.estado, model.Estado.EJECUTANDO)
+
     def test_execution_rejects_every_invalid_transition_without_saving(self):
         model = informes_models.EjecucionAnalisis
         allowed = {
@@ -240,7 +247,7 @@ class StateTransitionTests(InformesFixtureTestCase):
                 model.Estado.FALLIDA,
                 model.Estado.COMPLETADA,
             },
-            model.Estado.FALLIDA: set(),
+            model.Estado.FALLIDA: {model.Estado.EJECUTANDO},
             model.Estado.COMPLETADA: set(),
         }
         for source, target in self.invalid_transitions(model.Estado, allowed):

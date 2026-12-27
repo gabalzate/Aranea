@@ -193,13 +193,22 @@ def ejecutar_diagnostico(
     """Research every operation, persist its claims, and queue DatosCol review."""
     research = research or run_research
     ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
+    ejecucion.intentos += 1
+    ejecucion.save(update_fields=["intentos"])
     step = "preparing research"
     try:
         version = ejecucion.version
         egress = EgressFilter(_private_context(version))
         verifier = CitationVerifier()
         operaciones = version.operaciones.order_by("orden", "pk")
+        completed_operation_ids = set(
+            ejecucion.aseveraciones.filter(operacion__isnull=False).values_list(
+                "operacion_id", flat=True
+            )
+        )
         for operacion in operaciones:
+            if operacion.pk in completed_operation_ids:
+                continue
             step = f"operation {operacion.pk} (order {operacion.orden})"
             decision = egress.evaluate(
                 OutboundPayload(
@@ -218,10 +227,10 @@ def ejecutar_diagnostico(
         step = "completing execution and queuing review"
         with transaction.atomic():
             ejecucion.transition_to(EjecucionAnalisis.Estado.COMPLETADA)
-            revision = RevisionInforme.objects.create(
-                empresa=ejecucion.empresa,
+            revision, _created = RevisionInforme.objects.get_or_create(
                 ejecucion=ejecucion,
                 estado=RevisionInforme.Estado.EN_COLA,
+                defaults={"empresa": ejecucion.empresa},
             )
         return revision
     except Exception as exc:

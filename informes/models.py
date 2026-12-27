@@ -92,14 +92,14 @@ class EjecucionAnalisis(models.Model):
         super().save(*args, **kwargs)
 
     def transition_to(self, new_estado):
-        """Move through pendiente -> ejecutando -> fallida | completada."""
+        """Move through the execution states, allowing retries after failure."""
         allowed = {
             self.Estado.PENDIENTE: {self.Estado.EJECUTANDO},
             self.Estado.EJECUTANDO: {
                 self.Estado.FALLIDA,
                 self.Estado.COMPLETADA,
             },
-            self.Estado.FALLIDA: set(),
+            self.Estado.FALLIDA: {self.Estado.EJECUTANDO},
             self.Estado.COMPLETADA: set(),
         }
         _transition_estado(self, new_estado, allowed)
