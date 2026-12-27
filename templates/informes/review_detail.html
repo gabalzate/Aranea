@@ -1,40 +1,54 @@
 {% extends "base.html" %}
 {% load informes_labels %}
 {% block content %}
-  <h1>Revisión #{{ revision.pk }}</h1>
-  <p><a href="{% url 'review_queue' %}">Volver a la cola de revisión</a></p>
-  <dl>
-    <dt>Empresa</dt><dd>{{ revision.empresa.nombre }}</dd>
-    <dt>Producto</dt><dd>{{ revision.ejecucion.version.producto.nombre }}</dd>
-    <dt>Versión</dt><dd>{{ revision.ejecucion.version.numero }}</dd>
-    <dt>Ejecución</dt><dd>#{{ revision.ejecucion.pk }}</dd>
-    <dt>Estado</dt><dd>{{ revision.estado|informe_label }}</dd>
-    {% if revision.revisor %}<dt>Revisor</dt><dd>{{ revision.revisor.username }}</dd>{% endif %}
-    {% if revision.fecha_decision %}<dt>Fecha de decisión</dt><dd>{{ revision.fecha_decision }}</dd>{% endif %}
-    {% if revision.motivo %}<dt>Motivo</dt><dd>{{ revision.motivo|linebreaksbr }}</dd>{% endif %}
-  </dl>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// REVISIÓN · EXPEDIENTE {{ revision.pk }}</p>
+      <h1>Revisión #{{ revision.pk }}</h1>
+    </div>
+    <p><a class="button button--ghost" href="{% url 'review_queue' %}">Volver a la cola de revisión</a></p>
+  </header>
+
+  <section class="panel" aria-label="Datos de la revisión">
+    <dl class="dl-grid">
+      <dt>Empresa</dt><dd>{{ revision.empresa.nombre }}</dd>
+      <dt>Producto</dt><dd>{{ revision.ejecucion.version.producto.nombre }}</dd>
+      <dt>Versión</dt><dd>{{ revision.ejecucion.version.numero }}</dd>
+      <dt>Ejecución</dt><dd>#{{ revision.ejecucion.pk }}</dd>
+      <dt>Estado</dt><dd><span class="status-label">{{ revision.estado|informe_label }}</span></dd>
+      {% if revision.revisor %}<dt>Revisor</dt><dd>{{ revision.revisor.username }}</dd>{% endif %}
+      {% if revision.fecha_decision %}<dt>Fecha de decisión</dt><dd>{{ revision.fecha_decision }}</dd>{% endif %}
+      {% if revision.motivo %}<dt>Motivo</dt><dd>{{ revision.motivo|linebreaksbr }}</dd>{% endif %}
+    </dl>
+  </section>
 
   {% if revision.ejecucion.estado == "fallida" %}
-    <section>
-      <h2>Fallo de la ejecución</h2>
-      <p>Etapa y causa: {{ revision.ejecucion.detalle_fallo }}</p>
+    <section class="panel">
+      <div class="section-heading"><h2>Fallo de la ejecución</h2></div>
+      <p class="status-note">Etapa y causa: {{ revision.ejecucion.detalle_fallo }}</p>
     </section>
   {% endif %}
 
   {% if revision.estado == "en_cola" %}
-    <form method="post" action="{% url 'review_start' revision.pk %}">
+    <form class="panel" method="post" action="{% url 'review_start' revision.pk %}">
       {% csrf_token %}
       <button type="submit">Iniciar revisión</button>
     </form>
   {% endif %}
 
-  <section>
-    <h2>Aseveraciones y evidencia</h2>
+  <section aria-labelledby="assertions-title">
+    <div class="section-heading">
+      <h2 id="assertions-title">Aseveraciones y evidencia</h2>
+      <span class="section-index">// NODOS DE EVIDENCIA</span>
+    </div>
     {% for aseveracion in aseveraciones %}
-      <article>
-        <h3>Aseveración #{{ aseveracion.pk }}</h3>
-        <p>{{ aseveracion.texto|linebreaksbr }}</p>
-        <dl>
+      <article class="claim-review">
+        <div class="review-card__header">
+          <h3>Aseveración #{{ aseveracion.pk }}</h3>
+          <span class="status-led">{{ aseveracion.verificacion|informe_label }}</span>
+        </div>
+        <p class="claim-review__text">{{ aseveracion.texto|linebreaksbr }}</p>
+        <dl class="dl-grid evidence-details">
           <dt>Procedencia</dt><dd>{{ aseveracion.procedencia }}</dd>
           <dt>Certeza</dt><dd>{{ aseveracion.certeza }}</dd>
           <dt>Verificación</dt><dd>{{ aseveracion.verificacion|informe_label }}</dd>
@@ -57,53 +71,66 @@
         </dl>
 
         {% if revision.estado == "en_revision" %}
-          {% include "informes/_review_layer_form.html" with capa="bibliografica" etiqueta="Revisión bibliográfica" estado_actual=aseveracion.revision_bibliografica %}
-          {% include "informes/_review_layer_form.html" with capa="estructural" etiqueta="Revisión estructural" estado_actual=aseveracion.revision_estructural %}
-          {% include "informes/_review_layer_form.html" with capa="mecanistica" etiqueta="Revisión mecanística" estado_actual=aseveracion.revision_mecanistica %}
-          <form method="post" action="{% url 'review_assertion_edit' revision.pk aseveracion.pk %}">
+          <div class="review-layer">
+            {% include "informes/_review_layer_form.html" with capa="bibliografica" etiqueta="Revisión bibliográfica" estado_actual=aseveracion.revision_bibliografica %}
+            {% include "informes/_review_layer_form.html" with capa="estructural" etiqueta="Revisión estructural" estado_actual=aseveracion.revision_estructural %}
+            {% include "informes/_review_layer_form.html" with capa="mecanistica" etiqueta="Revisión mecanística" estado_actual=aseveracion.revision_mecanistica %}
+          </div>
+          <form class="correction-form" method="post" action="{% url 'review_assertion_edit' revision.pk aseveracion.pk %}">
             {% csrf_token %}
-            <label>Texto corregido
-              <textarea name="texto" required>{{ aseveracion.texto }}</textarea>
-            </label>
-            <label>Motivo de la corrección
-              <textarea name="motivo" required></textarea>
-            </label>
+            <p>
+              <label>Texto corregido
+                <textarea name="texto" required>{{ aseveracion.texto }}</textarea>
+              </label>
+            </p>
+            <p>
+              <label>Motivo de la corrección
+                <textarea name="motivo" required></textarea>
+              </label>
+            </p>
             <button type="submit">Editar aseveración</button>
           </form>
         {% else %}
-          <p>Revisión bibliográfica: {{ aseveracion.revision_bibliografica|informe_label }}</p>
-          <p>Revisión estructural: {{ aseveracion.revision_estructural|informe_label }}</p>
-          <p>Revisión mecanística: {{ aseveracion.revision_mecanistica|informe_label }}</p>
+          <p class="record-meta">Revisión bibliográfica: {{ aseveracion.revision_bibliografica|informe_label }}</p>
+          <p class="record-meta">Revisión estructural: {{ aseveracion.revision_estructural|informe_label }}</p>
+          <p class="record-meta">Revisión mecanística: {{ aseveracion.revision_mecanistica|informe_label }}</p>
         {% endif %}
 
         {% if aseveracion.ediciones.all %}
-          <h4>Historial de correcciones</h4>
-          {% for edicion in aseveracion.ediciones.all %}
-            <article>
-              <p>{{ edicion.fecha }} — {{ edicion.revisor.username|default:"Revisor eliminado" }}</p>
-              <p>Texto anterior: {{ edicion.texto_anterior|linebreaksbr }}</p>
-              <p>Texto nuevo: {{ edicion.texto_nuevo|linebreaksbr }}</p>
-              <p>Motivo: {{ edicion.motivo|linebreaksbr }}</p>
-            </article>
-          {% endfor %}
+          <div class="correction-history">
+            <h4>Historial de correcciones</h4>
+            {% for edicion in aseveracion.ediciones.all %}
+              <article>
+                <p class="record-meta">{{ edicion.fecha }} — {{ edicion.revisor.username|default:"Revisor inado" }}</p>
+                <p>Texto anterior: {{ edicion.texto_anterior|linebreaksbr }}</p>
+                <p>Texto nuevo: {{ edicion.texto_nuevo|linebreaksbr }}</p>
+                <p>Motivo: {{ edicion.motivo|linebreaksbr }}</p>
+              </article>
+            {% endfor %}
+          </div>
         {% endif %}
       </article>
     {% empty %}
-      <p>Esta ejecución no tiene aseveraciones.</p>
+      <p class="empty-state">Esta ejecución no tiene aseveraciones.</p>
     {% endfor %}
   </section>
 
   {% if revision.estado == "en_revision" %}
-    <section>
-      <h2>Decisión de la revisión</h2>
-      <form method="post" action="{% url 'review_return' revision.pk %}">
+    <section class="panel" aria-labelledby="decision-title">
+      <div class="section-heading">
+        <h2 id="decision-title">Decisión de la revisión</h2>
+        <span class="section-index">// CIERRE</span>
+      </div>
+      <form class="decision-form" method="post" action="{% url 'review_return' revision.pk %}">
         {% csrf_token %}
-        <label>Motivo de la devolución
-          <textarea name="motivo" required></textarea>
-        </label>
-        <button type="submit">Devolver revisión</button>
+        <p>
+          <label>Motivo de la devolución
+            <textarea name="motivo" required></textarea>
+          </label>
+        </p>
+        <button class="button--danger" type="submit">Devolver revisión</button>
       </form>
-      <form method="post" action="{% url 'review_publish' revision.pk %}">
+      <form class="decision-form" method="post" action="{% url 'review_publish' revision.pk %}">
         {% csrf_token %}
         <button type="submit">Publicar informe</button>
       </form>

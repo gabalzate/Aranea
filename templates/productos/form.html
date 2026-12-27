@@ -1,15 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>{{ heading }}</h1>
-  <form method="post">
-    {% csrf_token %}
-    {{ form.non_field_errors }}
-    {{ form.as_p }}
-    <button type="submit">Guardar</button>
-    {% if producto %}
-      <a href="{% url 'version_detail' producto.pk %}">Cancelar</a>
-    {% else %}
-      <a href="{% url 'producto_list' %}">Cancelar</a>
-    {% endif %}
-  </form>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// FICHA · DATOS DEL PRODUCTO</p>
+      <h1>{{ heading }}</h1>
+    </div>
+  </header>
+
+  <section class="panel form-panel">
+    <form class="form-stack" method="post">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {{ form.as_p }}
+      <div class="actions">
+        <button type="submit">Guardar</button>
+        {% if producto %}
+          <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Cancelar</a>
+        {% else %}
+          <a class="button button--ghost" href="{% url 'producto_list' %}">Cancelar</a>
+        {% endif %}
+      </div>
+    </form>
+  </section>
 {% endblock %}

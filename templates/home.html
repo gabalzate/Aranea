@@ -1,11 +1,38 @@
 {% extends "base.html" %}
 {% block content %}
-  {% if user.is_authenticated %}
-    <h1>Bienvenido, {{ user.empresa.nombre }}</h1>
-    <p>Categoría: {{ user.empresa.categoria }}</p>
-    <p><a href="{% url 'producto_list' %}">Gestionar tus productos</a></p>
-  {% else %}
-    <h1>ARANEA</h1>
-    <p>Inicia sesión para gestionar los productos, fórmulas y procesos de tu empresa.</p>
-  {% endif %}
+  <section class="hero" aria-labelledby="home-title">
+    <svg class="hero__web" viewBox="0 0 520 390" aria-hidden="true">
+      <g stroke="#2fe6a0" stroke-width="1" fill="none">
+        <path d="M260 195 260 28M260 195 452 92M260 195 490 240M260 195 408 356M260 195 142 366M260 195 34 278M260 195 66 86"/>
+        <path d="M260 28 452 92 490 240 408 356 142 366 34 278 66 86Z" opacity=".55"/>
+        <path d="M260 88 396 128 428 230 360 310 174 316 98 254 122 132Z" opacity=".35"/>
+        <path d="M260 142 342 160 360 222 320 266 210 272 158 236 172 166Z" opacity=".25"/>
+      </g>
+      <g fill="#8ff5c9">
+        <circle cx="260" cy="28" r="2.5"/><circle cx="452" cy="92" r="2.5"/>
+        <circle cx="490" cy="240" r="2.5"/><circle cx="408" cy="356" r="2.5"/>
+        <circle cx="142" cy="366" r="2.5"/><circle cx="34" cy="278" r="2.5"/>
+        <circle cx="66" cy="86" r="2.5"/>
+      </g>
+      <circle cx="260" cy="195" r="5" fill="#2fe6a0"/>
+    </svg>
+    <div class="hero__content">
+      {% if user.is_authenticated %}
+        <p class="kicker">// PORTAFOLIO DE EVIDENCIA</p>
+        <h1 id="home-title">Bienvenido, {{ user.empresa.nombre }}</h1>
+        <p class="lede">Gestiona las fórmulas y procesos de tu empresa desde un espacio de trabajo conectado.</p>
+        <div class="readouts">
+          <div>
+            <div class="readout__label">Categoría</div>
+            <div class="readout__value">{{ user.empresa.categoria }}</div>
+          </div>
+        </div>
+        <p class="actions"><a class="button" href="{% url 'producto_list' %}">Gestionar tus productos</a></p>
+      {% else %}
+        <p class="kicker">// INTELIGENCIA DE EVIDENCIA</p>
+        <h1 id="home-title">ARANEA</h1>
+        <p class="lede">Inicia sesión para gestionar los productos, fórmulas y procesos de tu empresa.</p>
+      {% endif %}
+    </div>
+  </section>
 {% endblock %}

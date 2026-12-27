@@ -1,44 +1,50 @@
 {% extends "base.html" %}
 {% load informes_labels %}
 {% block content %}
-  <h1>Estado del análisis</h1>
-  <p>{{ ejecucion.version.producto.nombre }} — Versión {{ ejecucion.version.numero }}</p>
-  <p>Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// DIAGNÓSTICO · TRAZABILIDAD</p>
+      <h1>Estado del análisis</h1>
+      <p class="lede">{{ ejecucion.version.producto.nombre }} — Versión {{ ejecucion.version.numero }}</p>
+    </div>
+    <p class="record-meta">Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+  </header>
 
   {% if ejecucion.estado == "fallida" %}
-    <p role="status">Este análisis requiere atención. DatosCol revisará la incidencia; no es necesario que hagas nada más.</p>
+    <p class="status-note" role="status">Este análisis requiere atención. DatosCol revisará la incidencia; no es necesario que hagas nada más.</p>
   {% endif %}
 
   {% if revision_publicada %}
-    <section id="informe-publicado">
-      <h2>Informe publicado</h2>
-      <p>Estado de la revisión: {{ revision_publicada.estado|informe_label }}</p>
+    <section class="claims-console" id="informe-publicado" aria-labelledby="published-title">
+      <div class="console__bar">
+        <h2 id="published-title">// Informe publicado</h2>
+        <span>ESTADO DE LA REVISIÓN · {{ revision_publicada.estado|informe_label }}</span>
+      </div>
       {% for aseveracion in aseveraciones %}
-        <article>
-          <h3>Aseveración</h3>
-          <p>{{ aseveracion.texto|linebreaksbr }}</p>
-          <dl>
-            <dt>Procedencia</dt>
-            <dd>{{ aseveracion.procedencia }}</dd>
-            <dt>Certeza</dt>
-            <dd>{{ aseveracion.certeza }}</dd>
-            <dt>Fuente</dt>
-            <dd>{{ aseveracion.fuente_titulo|default:"Sin título registrado" }}</dd>
+        <article class="claim-row">
+          <span class="claim-row__id">N·{{ forloop.counter|stringformat:"02d" }}</span>
+          <div class="claim-row__body">
+            <h3 class="visually-hidden">Aseveración {{ forloop.counter }}</h3>
+            <p>{{ aseveracion.texto|linebreaksbr }}</p>
+            <p class="claim-row__meta">PROCEDENCIA · {{ aseveracion.procedencia }} &nbsp; / &nbsp; CERTEZA · {{ aseveracion.certeza }}</p>
+          </div>
+          <div class="claim-row__source">
+            <span class="source-label">FUENTE</span>
+            <span>{{ aseveracion.fuente_titulo|default:"Sin título registrado" }}</span>
             {% if aseveracion.fuente_doi %}
-              <dt>DOI</dt>
-              <dd>{{ aseveracion.fuente_doi }}</dd>
+              <span>DOI · {{ aseveracion.fuente_doi }}</span>
             {% endif %}
             {% if aseveracion.fuente_pmid %}
-              <dt>PMID</dt>
-              <dd>{{ aseveracion.fuente_pmid }}</dd>
+              <span>PMID · {{ aseveracion.fuente_pmid }}</span>
             {% endif %}
-          </dl>
+          </div>
+          <span class="status-led">{{ aseveracion.verificacion|informe_label }}</span>
         </article>
       {% empty %}
-        <p>El informe publicado no contiene aseveraciones.</p>
+        <p class="console__empty">El informe publicado no contiene aseveraciones.</p>
       {% endfor %}
     </section>
   {% else %}
-    <p>Las aseveraciones estarán disponibles cuando DatosCol publique el informe.</p>
+    <p class="empty-state">Las aseveraciones estarán disponibles cuando DatosCol publique el informe.</p>
   {% endif %}
 {% endblock %}

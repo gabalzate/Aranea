@@ -1,12 +1,18 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>Comparar versiones de {{ producto.nombre }}</h1>
-  <p><a href="{% url 'version_detail' producto.pk %}">Volver a fórmula y proceso</a></p>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// CONTROL · COMPARACIÓN</p>
+      <h1>Comparar versiones de {{ producto.nombre }}</h1>
+      <p class="lede">Contrasta los cambios de composición, proceso y revisiones.</p>
+    </div>
+    <p><a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Volver a fórmula y proceso</a></p>
+  </header>
 
   {% if versiones|length < 2 %}
-    <p>La comparación requiere al menos dos versiones.</p>
+    <p class="empty-state">La comparación requiere al menos dos versiones.</p>
   {% else %}
-    <form method="get" action="{% url 'version_compare' producto.pk %}">
+    <form class="panel compare-form" method="get" action="{% url 'version_compare' producto.pk %}">
       <p>
         <label for="version-a">Versión A</label>
         <select id="version-a" name="a">
@@ -35,15 +41,15 @@
     </form>
 
     {% if seleccion_error %}
-      <p>{{ seleccion_error }}</p>
+      <p class="status-note">{{ seleccion_error }}</p>
     {% elif not version_a %}
-      <p>Selecciona dos versiones para ver sus diferencias.</p>
+      <p class="empty-state">Selecciona dos versiones para ver sus diferencias.</p>
     {% endif %}
 
     {% if version_a and version_b %}
       <h2>Versión {{ version_a.numero }} frente a versión {{ version_b.numero }}</h2>
 
-      <section id="diferencias-ingredientes">
+      <section class="panel" id="diferencias-ingredientes">
         <h2>Diferencias de ingredientes</h2>
         <h3>Ingredientes añadidos</h3>
         <ul>
@@ -72,6 +78,7 @@
         </ul>
 
         <h3>Ingredientes modificados</h3>
+        <div class="table-scroll">
         <table>
           <thead>
             <tr>
@@ -96,9 +103,10 @@
             {% endfor %}
           </tbody>
         </table>
+        </div>
       </section>
 
-      <section id="diferencias-pasos">
+      <section class="panel" id="diferencias-pasos">
         <h2>Diferencias de pasos del proceso</h2>
         <h3>Pasos añadidos</h3>
         <ul>
@@ -119,6 +127,7 @@
         </ul>
 
         <h3>Pasos modificados</h3>
+        <div class="table-scroll">
         <table>
           <thead>
             <tr>
@@ -155,8 +164,10 @@
             {% endfor %}
           </tbody>
         </table>
+        </div>
 
         <h3>Cambios de orden</h3>
+        <div class="table-scroll">
         <table>
           <thead>
             <tr><th>Paso</th><th>Posición en A</th><th>Posición en B</th></tr>
@@ -173,11 +184,12 @@
             {% endfor %}
           </tbody>
         </table>
+        </div>
       </section>
 
-      <section id="historial-revisiones">
+      <section class="panel" id="historial-revisiones">
         <h2>Historial de revisiones publicadas</h2>
-        <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem;">
+        <div class="history-grid">
           {% for version, revisiones in historial_por_version %}
             <section>
               <h3>Versión {{ version.numero }}</h3>

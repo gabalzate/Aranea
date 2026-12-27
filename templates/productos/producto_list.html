@@ -1,17 +1,27 @@
 {% extends "base.html" %}
 {% block content %}
-  <h1>Productos</h1>
-  <p><a href="{% url 'producto_create' %}">Nuevo producto</a></p>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// PORTAFOLIO · PRODUCTOS</p>
+      <h1>Productos</h1>
+      <p class="lede">Fórmulas y procesos registrados por tu empresa.</p>
+    </div>
+    <p><a class="button" href="{% url 'producto_create' %}">Nuevo producto</a></p>
+  </header>
+
   {% if productos %}
-    <ul>
+    <ul class="entity-list" aria-label="Listado de productos">
       {% for producto in productos %}
-        <li>
-          <a href="{% url 'version_detail' producto.pk %}">{{ producto.nombre }}</a>
-          — {{ producto.categoria }}
+        <li class="entity-row">
+          <div>
+            <a class="entity-row__name" href="{% url 'version_detail' producto.pk %}">{{ producto.nombre }}</a>
+            <p class="entity-row__meta">CATEGORÍA · {{ producto.categoria }}</p>
+          </div>
+          <span class="status-label">FICHA DISPONIBLE</span>
         </li>
       {% endfor %}
     </ul>
   {% else %}
-    <p>Aún no hay productos.</p>
+    <p class="empty-state">Aún no hay productos.</p>
   {% endif %}
 {% endblock %}
