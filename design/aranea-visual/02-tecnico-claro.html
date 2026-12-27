@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARANEA · Técnico claro — consola de evidencia</title>
+<style>
+  :root{
+    --bg:#eef0f3; --panel:#f7f8fa; --ink:#16186b; --body:#2b2d5e; --blue:#0000ee;
+    --muted:#6a6c8a; --line:#d4d6e0; --grot:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--bg);color:var(--body);font-family:var(--grot);-webkit-font-smoothing:antialiased}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .app{display:grid;grid-template-columns:230px 1fr;min-height:100vh}
+  /* sidebar */
+  aside{background:var(--panel);border-right:1px solid var(--line);padding:26px 20px}
+  .logo{display:flex;align-items:center;gap:10px;color:var(--ink);font-weight:700;font-size:18px;letter-spacing:.02em}
+  .nav{margin-top:34px;display:flex;flex-direction:column;gap:4px}
+  .nav a{font-family:var(--mono);font-size:13px;color:var(--body);text-decoration:none;padding:9px 10px;border-radius:6px}
+  .nav a::before{content:"// ";color:var(--muted)}
+  .nav a[aria-current]{background:#e3e5f5;color:var(--ink);font-weight:600}
+  .nav a[aria-current]::before{color:var(--blue)}
+  .side-note{margin-top:30px;font-family:var(--mono);font-size:11px;color:var(--muted);line-height:1.7}
+  /* main */
+  main{padding:34px 44px 90px}
+  .crumb{font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:.06em}
+  .crumb b{color:var(--blue)}
+  h1{color:var(--ink);font-size:40px;line-height:1.1;margin:14px 0 6px;font-weight:600;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:15px;max-width:64ch;line-height:1.55}
+  .stats{display:flex;gap:0;margin:26px 0;border:1px solid var(--line);background:var(--panel);border-radius:10px;overflow:hidden}
+  .stat{flex:1;padding:16px 22px;border-right:1px solid var(--line)}
+  .stat:last-child{border-right:0}
+  .stat .k{font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.08em}
+  .stat .v{color:var(--ink);font-size:26px;font-weight:600;margin-top:4px}
+  .stat .v small{font-size:13px;color:var(--muted);font-weight:400}
+  /* table */
+  .tbl{width:100%;border-collapse:collapse;background:var(--panel);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+  .tbl caption{text-align:left;font-family:var(--mono);font-size:12px;color:var(--ink);letter-spacing:.08em;padding:0 0 12px}
+  .tbl th{font-family:var(--mono);font-size:11px;color:var(--muted);text-align:left;letter-spacing:.06em;padding:12px 18px;border-bottom:1px solid var(--line);background:#eceef4}
+  .tbl td{padding:16px 18px;border-bottom:1px solid var(--line);vertical-align:top;font-size:14px;line-height:1.5}
+  .tbl tr:last-child td{border-bottom:0}
+  .tbl td.claim{color:var(--ink);max-width:46ch}
+  .pill{font-family:var(--mono);font-size:11px;padding:3px 8px;border-radius:4px;white-space:nowrap}
+  .pill.prob{background:#e3e5f5;color:var(--ink)}
+  .pill.ver{background:#dfe9e2;color:#1c5c34}
+  .doi{font-family:var(--mono);font-size:12px;color:var(--blue);text-decoration:none}
+  .srcname{font-size:12px;color:var(--muted);display:block;margin-top:3px}
+  /* action bar */
+  .bar{position:fixed;left:230px;right:0;bottom:0;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 44px}
+  .bar .t{font-family:var(--mono);font-size:12px;letter-spacing:.06em}
+  .bar a{color:#fff;font-family:var(--mono);font-size:13px;text-decoration:none;border:1px solid #fff;padding:7px 16px;border-radius:6px}
+  @media (max-width:900px){.app{grid-template-columns:1fr}aside{display:none}.bar{left:0}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="logo">
+      <svg width="24" height="24" viewBox="0 0 30 30" aria-hidden="true"><g stroke="#0000ee" stroke-width="1.5" fill="none"><circle cx="15" cy="15" r="3" fill="#0000ee" stroke="none"/><path d="M15 15 L15 2 M15 15 L27 9 M15 15 L27 22 M15 15 L15 28 M15 15 L3 22 M15 15 L3 9"/></g></svg>
+      ARANEA
+    </div>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#">Portafolio</a>
+      <a href="#" aria-current="page">Diagnóstico</a>
+      <a href="#">Composición</a>
+      <a href="#">Mejoras</a>
+      <a href="#">Atributos</a>
+      <a href="#">Ficha de evidencia</a>
+    </nav>
+    <p class="side-note">EXPEDIENTE 001<br>KÉFIR DE LECHE<br>VERSIÓN 1 · CONGELADA<br><br>CASO DE DEMOSTRACIÓN</p>
+  </aside>
+
+  <main>
+    <p class="crumb"><b>//</b> DIAGNÓSTICO · KÉFIR DE LECHE · VERSIÓN 1</p>
+    <h1>Todo lo que tu proceso hace, con su fuente al lado</h1>
+    <p class="sub">Declaraste tu fórmula y tu proceso. ARANEA investigó la literatura científica y verificó cada cita contra la fuente oficial. Cada afirmación muestra su procedencia y su certeza.</p>
+
+    <div class="stats" role="group" aria-label="Resumen del diagnóstico">
+      <div class="stat"><div class="k">AFIRMACIONES</div><div class="v">9</div></div>
+      <div class="stat"><div class="k">CITAS VERIFICADAS</div><div class="v">9 <small>/ 9</small></div></div>
+      <div class="stat"><div class="k">FERMENTACIÓN</div><div class="v">18–24 <small>h</small></div></div>
+      <div class="stat"><div class="k">ESTADO</div><div class="v" style="font-size:16px;padding-top:8px">PUBLICADO</div></div>
+    </div>
+
+    <table class="tbl">
+      <caption>// AFIRMACIONES DEL DIAGNÓSTICO</caption>
+      <thead><tr><th scope="col">AFIRMACIÓN</th><th scope="col">PROCEDENCIA</th><th scope="col">CERTEZA</th><th scope="col">FUENTE</th><th scope="col">ESTADO</th></tr></thead>
+      <tbody>
+        <tr>
+          <td class="claim">Los gránulos son un consorcio de bacterias lácticas (≈80–90 %) y levaduras (≈10–17 %); producen ácido láctico, etanol y CO₂.</td>
+          <td>Bibliográfica</td><td><span class="pill prob">PROBABLE</span></td>
+          <td><a class="doi" href="#">10.1038/sj/jim/7000186</a><span class="srcname">Lactic acid bacteria and yeasts in kefir grains</span></td>
+          <td><span class="pill ver">VERIFICADA</span></td>
+        </tr>
+        <tr>
+          <td class="claim">La fermentación de 18–24 h a ~25 °C es compatible con la temperatura ambiente; en 24 h bajan la lactosa y el pH.</td>
+          <td>Bibliográfica</td><td><span class="pill prob">PROBABLE</span></td>
+          <td><a class="doi" href="#">10.5851/kosfa.2016.36.6.787</a><span class="srcname">Antimicrobial Activity of Kefir</span></td>
+          <td><span class="pill ver">VERIFICADA</span></td>
+        </tr>
+        <tr>
+          <td class="claim">Colar separa los nódulos, que siguen como inóculo reutilizable; la microbiota de la bebida difiere de la del gránulo.</td>
+          <td>Bibliográfica</td><td><span class="pill prob">PROBABLE</span></td>
+          <td><a class="doi" href="#">10.1038/sj/jim/7000186</a><span class="srcname">Lactic acid bacteria and yeasts in kefir grains</span></td>
+          <td><span class="pill ver">VERIFICADA</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </main>
+</div>
+<div class="bar">
+  <span class="t">// NADA SE AFIRMA SIN RESPALDO · REVISADO POR DATOSCOL</span>
+  <a href="#">Generar ficha de evidencia →</a>
+</div>
+</body>
+</html>

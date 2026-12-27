@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARANEA · Editorial — la telaraña de evidencia</title>
+<style>
+  :root{
+    --paper:#f4f1ea; --ink:#111111; --blue:#1f2bff; --blue-ink:#1418b8;
+    --muted:#5c5a54; --rule:#111111; --serif:Georgia,"Times New Roman",serif;
+    --grot:"Helvetica Neue",Helvetica,Arial,sans-serif;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--grot);-webkit-font-smoothing:antialiased}
+  a{color:var(--blue-ink)}
+  :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 40px 64px}
+  /* masthead */
+  .top{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--rule);padding-bottom:14px}
+  .brand{display:flex;align-items:center;gap:14px}
+  .brand .word{font-weight:800;letter-spacing:.02em;font-size:20px}
+  .meta{font-family:var(--mono);font-size:12px;letter-spacing:.08em;color:var(--ink)}
+  .nav{display:flex;gap:22px;font-size:14px}
+  .nav a{color:var(--ink);text-decoration:none}
+  .nav a[aria-current]{border-bottom:2px solid var(--blue)}
+  .masthead{padding:26px 0 8px;border-bottom:2px solid var(--rule)}
+  h1.title{font-size:96px;line-height:.92;margin:0;font-weight:800;letter-spacing:-.02em}
+  h1.title .slash{color:var(--blue)}
+  .kicker{font-family:var(--mono);font-size:12px;letter-spacing:.12em;display:flex;align-items:center;gap:10px;margin:22px 0 10px}
+  .sq{width:10px;height:10px;background:var(--blue);display:inline-block}
+  /* cover story */
+  .cover{display:grid;grid-template-columns:1.15fr .85fr;gap:48px;padding:34px 0 10px;align-items:start}
+  .cover h2{font-family:var(--serif);font-weight:500;font-size:46px;line-height:1.08;margin:0 0 18px}
+  .cover h2 em{font-style:italic}
+  .lede{font-size:17px;line-height:1.55;color:var(--muted);max-width:46ch}
+  .facts{display:flex;gap:34px;margin-top:26px;font-family:var(--mono);font-size:12px}
+  .facts b{display:block;font-size:22px;font-family:var(--grot);letter-spacing:-.01em}
+  .web{width:100%;height:auto;display:block}
+  /* claims */
+  .claims{border-top:2px solid var(--rule);margin-top:34px;padding-top:8px}
+  .claims .head{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0}
+  .claims .head h3{font-size:14px;font-family:var(--mono);letter-spacing:.12em;margin:0}
+  .claim{display:grid;grid-template-columns:64px 1fr 220px;gap:24px;padding:24px 0;border-top:1px solid var(--rule)}
+  .claim .n{font-family:var(--mono);font-size:13px;color:var(--blue-ink)}
+  .claim p{margin:0;font-size:17px;line-height:1.5}
+  .claim .src{font-family:var(--mono);font-size:12px;line-height:1.6;color:var(--muted)}
+  .tag{display:inline-flex;align-items:center;gap:8px;font-family:var(--mono);font-size:11px;letter-spacing:.06em;margin-top:12px}
+  .tag .dot{width:8px;height:8px;background:var(--blue)}
+  .verdict{font-family:var(--mono);font-size:11px;border:1px solid var(--ink);padding:3px 8px;display:inline-block;margin-top:10px}
+  footer{margin-top:40px;border-top:2px solid var(--rule);padding-top:14px;font-family:var(--mono);font-size:12px;color:var(--muted);display:flex;justify-content:space-between}
+  @media (max-width:900px){.cover{grid-template-columns:1fr}.claim{grid-template-columns:40px 1fr}.claim .src{grid-column:2}h1.title{font-size:60px}}
+  @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><g stroke="#1f2bff" stroke-width="1.4" fill="none"><circle cx="15" cy="15" r="3" fill="#1f2bff" stroke="none"/><path d="M15 15 L15 2 M15 15 L27 9 M15 15 L27 22 M15 15 L15 28 M15 15 L3 22 M15 15 L3 9"/><circle cx="15" cy="2" r="1.6" fill="#111" stroke="none"/><circle cx="27" cy="9" r="1.6" fill="#111" stroke="none"/><circle cx="27" cy="22" r="1.6" fill="#111" stroke="none"/><circle cx="15" cy="28" r="1.6" fill="#111" stroke="none"/><circle cx="3" cy="22" r="1.6" fill="#111" stroke="none"/><circle cx="3" cy="9" r="1.6" fill="#111" stroke="none"/></g></svg>
+      <span class="word">ARANEA</span>
+      <span class="meta">EXPEDIENTE 001 — KÉFIR</span>
+    </div>
+    <nav class="nav" aria-label="Secciones">
+      <a href="#">Portafolio</a><a href="#" aria-current="page">Diagnóstico</a><a href="#">Composición</a><a href="#">Ficha</a>
+    </nav>
+  </header>
+
+  <div class="masthead">
+    <h1 class="title">ARANEA<span class="slash">/</span>EVIDENCIA</h1>
+  </div>
+
+  <section class="cover">
+    <div>
+      <p class="kicker"><span class="sq" aria-hidden="true"></span> DIAGNÓSTICO · VERSIÓN 1 · CASO DE DEMOSTRACIÓN</p>
+      <h2>Lo que ocurre en tu fermentación, <em>con su fuente al lado.</em></h2>
+      <p class="lede">Declaraste tu proceso con tus palabras. ARANEA buscó en la literatura científica y verificó cada cita contra la fuente oficial. Cada afirmación lleva su procedencia y su certeza; nada se afirma sin respaldo.</p>
+      <div class="facts">
+        <span><b>9</b> afirmaciones</span>
+        <span><b>9</b> citas verificadas</span>
+        <span><b>18–24 h</b> fermentación</span>
+      </div>
+    </div>
+    <svg class="web" viewBox="0 0 420 320" role="img" aria-label="Telaraña de evidencia: cada afirmación es un nodo conectado a su fuente">
+      <g stroke="#1f2bff" stroke-width="1.2" fill="none" opacity="0.9">
+        <path d="M210 160 L210 30 M210 160 L350 70 M210 160 L390 190 M210 160 L320 290 M210 160 L120 300 M210 160 L40 220 M210 160 L60 80"/>
+        <path d="M210 30 L350 70 L390 190 L320 290 L120 300 L40 220 L60 80 Z" opacity="0.5"/>
+        <path d="M210 80 L300 105 L330 175 L280 240 L160 248 L95 195 L110 110 Z" opacity="0.35"/>
+      </g>
+      <g fill="#111"><circle cx="210" cy="30" r="4"/><circle cx="350" cy="70" r="4"/><circle cx="390" cy="190" r="4"/><circle cx="320" cy="290" r="4"/><circle cx="120" cy="300" r="4"/><circle cx="40" cy="220" r="4"/><circle cx="60" cy="80" r="4"/></g>
+      <circle cx="210" cy="160" r="7" fill="#1f2bff"/>
+      <text x="210" y="150" font-family="ui-monospace,Menlo,monospace" font-size="10" fill="#1418b8" text-anchor="middle">KÉFIR</text>
+    </svg>
+  </section>
+
+  <section class="claims" aria-label="Afirmaciones del diagnóstico">
+    <div class="head"><h3>AFIRMACIONES VERIFICADAS</h3><span class="meta">REVISADO POR DATOSCOL</span></div>
+
+    <article class="claim">
+      <span class="n">01</span>
+      <div>
+        <p>Los gránulos de kéfir son un consorcio de bacterias lácticas (≈80–90 %) y levaduras (≈10–17 %); las bacterias convierten la lactosa en ácido láctico y las levaduras producen etanol y CO₂.</p>
+        <span class="tag"><span class="dot" aria-hidden="true"></span> BIBLIOGRÁFICA · CERTEZA PROBABLE</span>
+      </div>
+      <div class="src">Lactic acid bacteria and yeasts in kefir grains<br>DOI 10.1038/sj/jim/7000186<br><span class="verdict">VERIFICADA</span></div>
+    </article>
+
+    <article class="claim">
+      <span class="n">02</span>
+      <div>
+        <p>La fermentación tradicional de 18–24 h a ~25 °C es compatible con la temperatura ambiente; en 24 h disminuyen la lactosa y el pH y aumentan el ácido láctico y el etanol.</p>
+        <span class="tag"><span class="dot" aria-hidden="true"></span> BIBLIOGRÁFICA · CERTEZA PROBABLE</span>
+      </div>
+      <div class="src">Antimicrobial Activity of Kefir<br>DOI 10.5851/kosfa.2016.36.6.787<br><span class="verdict">VERIFICADA</span></div>
+    </article>
+
+    <article class="claim">
+      <span class="n">03</span>
+      <div>
+        <p>Colar tras la fermentación separa los nódulos, que siguen como inóculo reutilizable; la composición microbiana de la bebida difiere de la del gránulo.</p>
+        <span class="tag"><span class="dot" aria-hidden="true"></span> BIBLIOGRÁFICA · CERTEZA PROBABLE</span>
+      </div>
+      <div class="src">Lactic acid bacteria and yeasts in kefir grains<br>DOI 10.1038/sj/jim/7000186<br><span class="verdict">VERIFICADA</span></div>
+    </article>
+  </section>
+
+  <footer>
+    <span>ARANEA · DATOSCOL — INTELIGENCIA DE DATOS</span>
+    <span>CASO DE DEMOSTRACIÓN · NADA SE AFIRMA SIN RESPALDO</span>
+  </footer>
+</div>
+</body>
+</html>

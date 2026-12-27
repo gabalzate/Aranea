@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "comments": [
+    {
+      "id": "0pd48ddk",
+      "file": "03-operativo-oscuro.html",
+      "selector": "body",
+      "excerpt": "ARANEA INTELIGENCIA DE EVIDENCIA PORTAFOLIO DIAGNÓSTICO COMPOSICIÓN FICHA STATUS: VERIFICADO EXPEDIENTE 001 · KÉFIR DE LECHE · VERSIÓN 1 La telaraña de evidencia de tu producto Cada afirmación es un nodo conectado a su fuente. ARANEA buscó en la literatura científica y verificó cada cita contra la f",
+      "comment": "me gusta la districución y el uso del negro, pero quiero que el color secundario sea verde menta.",
+      "createdAt": "2026-12-27T22:33:15.835Z",
+      "status": "resolved",
+      "sentAt": "2026-12-27T22:33:15.867Z",
+      "resolvedAt": "2026-12-27T22:34:25.513Z",
+      "resolution": "Cambié el color secundario de azul eléctrico a verde menta (#2fe6a0 y #8ff5c9) en el artboard oscuro: telaraña, nodos, etiquetas y acentos ahora son menta sobre negro; la distribución se conserva."
+    },
+    {
+      "id": "0h8egdcm",
+      "file": "01-editorial.html",
+      "selector": "body",
+      "excerpt": "ARANEA EXPEDIENTE 001 — KÉFIR Portafolio Diagnóstico Composición Ficha ARANEA/EVIDENCIA DIAGNÓSTICO · VERSIÓN 1 · CASO DE DEMOSTRACIÓN Lo que ocurre en tu fermentación, con su fuente al lado. Declaraste tu proceso con tus palabras. ARANEA buscó en la literatura científica y verificó cada cita contra",
+      "comment": "me gusta la distribucipin de estos",
+      "createdAt": "2026-12-27T22:33:47.527Z",
+      "status": "resolved",
+      "sentAt": "2026-12-27T22:33:47.529Z",
+      "resolvedAt": "2026-12-27T22:34:50.315Z",
+      "resolution": "Aprobación de la distribución editorial: se conserva tal cual, sin cambios. Queda como candidata junto al operativo oscuro con menta."
+    },
+    {
+      "id": "6n3lgwxy",
+      "file": "02-tecnico-claro.html",
+      "selector": "body > div:nth-of-type(1) > aside > nav > a:nth-of-type(4)",
+      "excerpt": "Mejoras",
+      "comment": "me gusta este tipo de letra",
+      "createdAt": "2026-12-27T22:34:22.624Z",
+      "status": "resolved",
+      "sentAt": "2026-12-27T22:34:22.628Z",
+      "resolvedAt": "2026-12-27T22:41:38.315Z",
+      "resolution": "Aprobación de la tipografía monoespaciada de la navegación (// Mejoras): se conserva. La dirección combinada (04) ya usa esa misma monoespaciada para etiquetas y metadatos."
+    }
+  ]
+}
