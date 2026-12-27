@@ -15,6 +15,7 @@ marked on the draft page (spec S10).
 """
 
 from datetime import date
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.test import Client, TestCase
@@ -303,6 +304,42 @@ class OperacionTests(ScreensTestCase):
         self.assertEqual(operacion.version, self.version_a)
         self.assertEqual(operacion.empresa, self.empresa_a)
         self.assertTrue(operacion.ejecutada_por_tercero)
+
+    def test_add_two_steps_to_empty_version_assigns_consecutive_positions(self):
+        self.operacion_a.delete()
+        url = reverse("operacion_create", args=[self.producto_a.pk])
+
+        self.client.post(url, {"tipo": "Mezclado"})
+        self.client.post(url, {"tipo": "Envasado"})
+
+        self.assertEqual(
+            list(
+                self.version_a.operaciones.order_by("orden", "pk").values_list(
+                    "tipo", "orden"
+                )
+            ),
+            [("Mezclado", 1), ("Envasado", 2)],
+        )
+
+    def test_add_step_locks_version_and_rolls_back_on_error(self):
+        url = reverse("operacion_create", args=[self.producto_a.pk])
+        with (
+            patch.object(
+                Version.objects,
+                "select_for_update",
+                wraps=Version.objects.select_for_update,
+            ) as select_for_update,
+            patch.object(
+                Version,
+                "renumber_operations",
+                side_effect=RuntimeError("renumber failed"),
+            ),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "renumber failed"):
+                self.client.post(url, {"tipo": "Envasado"})
+
+        select_for_update.assert_called_once_with()
+        self.assertFalse(Operacion.objects.filter(tipo="Envasado").exists())
 
     def test_edit_step(self):
         response = self.client.post(

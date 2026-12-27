@@ -433,15 +433,17 @@ def operacion_create(request, pk):
     if request.method == "POST":
         form = OperacionForm(request.POST)
         if form.is_valid():
-            operacion = form.save(commit=False)
-            operacion.version = version
-            operacion.empresa = producto.empresa
-            last = operacion.version.operaciones.aggregate(
-                last=Max("orden")
-            )["last"]
-            operacion.orden = (last or 0) + 1
-            operacion.save()
-            operacion.version.renumber_operations()
+            with transaction.atomic():
+                version = Version.objects.select_for_update().get(pk=version.pk)
+                operacion = form.save(commit=False)
+                operacion.version = version
+                operacion.empresa = producto.empresa
+                last = operacion.version.operaciones.aggregate(
+                    last=Max("orden")
+                )["last"]
+                operacion.orden = (last or 0) + 1
+                operacion.save()
+                operacion.version.renumber_operations()
             messages.success(
                 request, f"Paso añadido: {_paso_nombre(operacion)}"
             )
