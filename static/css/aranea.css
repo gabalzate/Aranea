@@ -15,6 +15,7 @@
   --danger-bg: #2a1418;
   --success-bg: #10251b;
   --grot: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", Times, serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
   --content-width: 1240px;
 }
@@ -198,10 +199,21 @@ h4 {
 }
 
 h1 {
-  max-width: 20ch;
+  max-width: 24ch;
   margin: 0;
+  font-family: var(--serif);
+  font-weight: 500;
   font-size: clamp(2.5rem, 6vw, 4rem);
-  letter-spacing: -0.035em;
+  letter-spacing: -0.015em;
+  line-height: 1.08;
+}
+
+h1 em,
+h2 em,
+.lede em {
+  font-style: italic;
+  font-weight: 500;
+  color: var(--mint-soft);
 }
 
 h2 {

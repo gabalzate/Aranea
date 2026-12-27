@@ -18,9 +18,9 @@
     </svg>
     <div class="hero__content">
       {% if user.is_authenticated %}
-        <p class="kicker">// PORTAFOLIO DE EVIDENCIA</p>
+        <p class="kicker">// PORTAFOLIO · {{ user.empresa.nombre }}</p>
         <h1 id="home-title">Bienvenido, {{ user.empresa.nombre }}</h1>
-        <p class="lede">Gestiona las fórmulas y procesos de tu empresa desde un espacio de trabajo conectado.</p>
+        <p class="lede">Gestiona las fórmulas y procesos de tu empresa, <em>con su fuente al lado.</em></p>
         <div class="readouts">
           <div>
             <div class="readout__label">Categoría</div>
@@ -30,7 +30,7 @@
         <p class="actions"><a class="button" href="{% url 'producto_list' %}">Gestionar tus productos</a></p>
       {% else %}
         <p class="kicker">// INTELIGENCIA DE EVIDENCIA</p>
-        <h1 id="home-title">ARANEA</h1>
+        <h1 id="home-title">ARANEA, <em>la telaraña de evidencia.</em></h1>
         <p class="lede">Inicia sesión para gestionar los productos, fórmulas y procesos de tu empresa.</p>
       {% endif %}
     </div>
