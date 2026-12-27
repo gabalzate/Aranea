@@ -1,9 +1,27 @@
-"""Tenant-scoped posterior-use milestones."""
+"""Tenant-scoped operational telemetry and posterior-use milestones."""
 
+from decimal import Decimal
+
+from django.core.validators import MinValueValidator
 from django.db import models
 
 from cuentas.managers import TenantManager
 from cuentas.models import Empresa
+from informes.models import EjecucionAnalisis, RevisionInforme
+
+
+def _check_parent_empresa(record, parent_field_name):
+    """Keep tenant-scoped telemetry attached to a parent in the same company."""
+    parent = getattr(record, parent_field_name)
+    if (
+        record.empresa_id is not None
+        and parent is not None
+        and parent.empresa_id != record.empresa_id
+    ):
+        raise ValueError(
+            f"The {parent_field_name} belongs to a different empresa; "
+            f"{record.__class__.__name__} cannot cross company boundaries."
+        )
 
 
 class HitoUso(models.Model):
@@ -47,3 +65,141 @@ class HitoUso(models.Model):
 
     def __str__(self):
         return f"{self.get_tipo_display()} #{self.referencia_id}"
+
+
+class IntentoCosto(models.Model):
+    """Known or estimated COP amounts for one real diagnosis attempt.
+
+    ``None`` amount components are unknown and pending reconciliation, not free.
+    One row represents the whole execution attempt, including all its operations.
+    """
+
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.CASCADE, related_name="costos_intentos"
+    )
+    ejecucion = models.ForeignKey(
+        EjecucionAnalisis, on_delete=models.CASCADE, related_name="costos_intentos"
+    )
+    intento = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    costo_api = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        default=None,
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    costo_compute = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        default=None,
+        validators=[MinValueValidator(Decimal("0.00"))],
+    )
+    moneda = models.CharField(max_length=3, default="COP")
+    origen = models.CharField(
+        max_length=20,
+        choices=HitoUso.Origen.choices,
+        default=HitoUso.Origen.CLIENTE,
+    )
+    estimado = models.BooleanField(default=False)
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("ejecucion", "intento"),
+                name="intento_costo_unico_por_ejecucion",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(intento__gt=0),
+                name="intento_costo_numero_positivo",
+            ),
+        ]
+        verbose_name = "costo de intento"
+        verbose_name_plural = "costos de intentos"
+
+    def save(self, *args, **kwargs):
+        _check_parent_empresa(self, "ejecucion")
+        super().save(*args, **kwargs)
+
+
+class TrabajoRevision(models.Model):
+    """One editable entry of active reviewer minutes for a report review."""
+
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.CASCADE, related_name="trabajos_revision"
+    )
+    revision = models.ForeignKey(
+        RevisionInforme, on_delete=models.CASCADE, related_name="trabajos_revision"
+    )
+    minutos = models.PositiveIntegerField(validators=[MinValueValidator(1)])
+    origen = models.CharField(
+        max_length=20,
+        choices=HitoUso.Origen.choices,
+        default=HitoUso.Origen.CLIENTE,
+    )
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(minutos__gt=0),
+                name="trabajo_revision_minutos_positivos",
+            )
+        ]
+        verbose_name = "trabajo de revisión"
+        verbose_name_plural = "trabajos de revisión"
+
+    def save(self, *args, **kwargs):
+        _check_parent_empresa(self, "revision")
+        super().save(*args, **kwargs)
+
+
+class ResolucionElemento(models.Model):
+    """The request-time acervo outcome for one distinct diagnosis element.
+
+    The classification is anchored to ``ejecucion.fecha``. Later acervo additions
+    do not rewrite a ``nuevo`` outcome; retries update this row rather than adding
+    another element.
+    """
+
+    class Tipo(models.TextChoices):
+        OPERACION = "operacion", "Operación"
+        COMPUESTO = "compuesto", "Compuesto"
+        REFERENCIA = "referencia", "Referencia"
+
+    class Resultado(models.TextChoices):
+        ACERVO = "acervo", "Acervo"
+        NUEVO = "nuevo", "Nuevo"
+        MIXTO = "mixto", "Mixto"
+        PENDIENTE = "pendiente", "Pendiente"
+
+    empresa = models.ForeignKey(
+        Empresa, on_delete=models.CASCADE, related_name="resoluciones_elementos"
+    )
+    ejecucion = models.ForeignKey(
+        EjecucionAnalisis, on_delete=models.CASCADE, related_name="resoluciones"
+    )
+    tipo = models.CharField(max_length=20, choices=Tipo.choices)
+    elemento_id = models.PositiveBigIntegerField()
+    resultado = models.CharField(max_length=20, choices=Resultado.choices)
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("ejecucion", "tipo", "elemento_id"),
+                name="resolucion_elemento_unica_por_diagnostico",
+            )
+        ]
+        verbose_name = "resolución de elemento"
+        verbose_name_plural = "resoluciones de elementos"
+
+    def save(self, *args, **kwargs):
+        _check_parent_empresa(self, "ejecucion")
+        super().save(*args, **kwargs)

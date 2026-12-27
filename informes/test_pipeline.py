@@ -1,6 +1,7 @@
 """Tests for the diagnosis pipeline and its tenant-scoped command."""
 
 from datetime import date
+from decimal import Decimal
 from io import StringIO
 from unittest import mock
 
@@ -17,7 +18,10 @@ from investigacion import (
     EgressAction,
     EgressDecision,
     ResearchClaim,
+    ResearchPlan,
     ResearchResult,
+    ResearchRunResult,
+    StepCheckpoint,
 )
 from productos.models import Ingrediente, Operacion, Version
 
@@ -29,6 +33,32 @@ def research_result(text, doi):
             ResearchClaim(
                 text=text,
                 citations=[CandidateCitation(title=text, doi=doi)],
+            )
+        ],
+    )
+
+
+def runner_research_result(text, *, input_tokens, output_tokens):
+    """Return the runner's public result shape with captured token usage."""
+    return ResearchRunResult(
+        task_id="diagnostico-test",
+        plan=ResearchPlan(sub_questions=["A scientific sub-question"]),
+        searches=[],
+        synthesis=ResearchResult(
+            summary="Summary",
+            claims=[ResearchClaim(text=text)],
+        ),
+        verifications=[],
+        checkpoints=[
+            StepCheckpoint(
+                task_id="diagnostico-test",
+                step="sintesis",
+                status="completed",
+                prompt_version="research-v1",
+                token_usage={
+                    "input_tokens": input_tokens,
+                    "output_tokens": output_tokens,
+                },
             )
         ],
     )
@@ -364,6 +394,125 @@ class DiagnosisPipelineTests(InformesFixtureTestCase):
             ejecucion.revisiones.filter(estado=RevisionInforme.Estado.EN_COLA).count(),
             1,
         )
+
+    def test_execution_records_new_resolution_and_estimated_runner_cost(self):
+        from telemetria.models import IntentoCosto, ResolucionElemento
+        from informes.pipeline import ejecutar_diagnostico
+
+        ejecucion = self.create_execution()
+
+        ejecutar_diagnostico(
+            ejecucion,
+            research=lambda _question: runner_research_result(
+                "A newly researched claim.", input_tokens=1000, output_tokens=500
+            ),
+        )
+
+        resolucion = ResolucionElemento.objects.get()
+        self.assertEqual(resolucion.ejecucion, ejecucion)
+        self.assertEqual(resolucion.tipo, "operacion")
+        self.assertEqual(resolucion.elemento_id, self.operacion_a.pk)
+        self.assertEqual(resolucion.resultado, "nuevo")
+        costo = IntentoCosto.objects.get()
+        self.assertEqual(costo.ejecucion, ejecucion)
+        self.assertEqual(costo.intento, 1)
+        self.assertEqual(costo.costo_api, Decimal("25.00"))
+        self.assertEqual(costo.costo_compute, Decimal("0.00"))
+        self.assertEqual(costo.moneda, "COP")
+        self.assertEqual(costo.origen, "cliente")
+        self.assertTrue(costo.estimado)
+
+    def test_execution_records_acervo_without_research_and_injected_mixed(self):
+        from telemetria.models import ResolucionElemento
+        from informes.pipeline import ejecutar_diagnostico
+
+        acervo = self.create_execution()
+        self.create_assertion(acervo, operacion=self.operacion_a)
+        research = mock.Mock()
+
+        ejecutar_diagnostico(acervo, research=research)
+
+        research.assert_not_called()
+        self.assertEqual(acervo.resoluciones.get().resultado, "acervo")
+
+        mixto = self.create_execution()
+        ejecutar_diagnostico(
+            mixto,
+            research=lambda _question: ResearchResult(
+                summary="Summary",
+                claims=[ResearchClaim(text="Combined acervo and new research.")],
+            ),
+            resolution_classifier=lambda **_context: "mixto",
+        )
+
+        self.assertEqual(mixto.resoluciones.get().resultado, "mixto")
+        self.assertEqual(ResolucionElemento.objects.count(), 2)
+
+    def test_blocked_question_records_pending_resolution(self):
+        from informes.pipeline import ejecutar_diagnostico
+
+        ejecucion = self.create_execution()
+        decision = EgressDecision(
+            action=EgressAction.BLOCK,
+            reason="Internal privacy review required.",
+        )
+        with mock.patch("informes.pipeline.EgressFilter.evaluate", return_value=decision):
+            ejecutar_diagnostico(ejecucion, research=mock.Mock())
+
+        self.assertEqual(ejecucion.resoluciones.get().resultado, "pendiente")
+
+    def test_retry_adds_attempt_cost_without_duplicating_resolutions(self):
+        from telemetria.models import IntentoCosto, ResolucionElemento
+        from informes.pipeline import ejecutar_diagnostico
+
+        self.operacion_a.orden = 1
+        self.operacion_a.save(update_fields=["orden"])
+        second = Operacion.objects.create(
+            tipo="Cooling",
+            descripcion="second generic operation",
+            orden=2,
+            version=self.version_a,
+            empresa=self.empresa_a,
+        )
+        ejecucion = self.create_execution()
+        calls = 0
+
+        def fail_on_second_operation(_question):
+            nonlocal calls
+            calls += 1
+            if calls == 2:
+                raise RuntimeError("research service unavailable")
+            return runner_research_result(
+                "First operation claim.", input_tokens=100, output_tokens=50
+            )
+
+        with self.assertRaisesRegex(RuntimeError, "research service unavailable"):
+            ejecutar_diagnostico(ejecucion, research=fail_on_second_operation)
+        ejecutar_diagnostico(
+            ejecucion,
+            research=lambda _question: runner_research_result(
+                "Second operation claim.", input_tokens=200, output_tokens=100
+            ),
+        )
+
+        self.assertEqual(
+            ResolucionElemento.objects.filter(ejecucion=ejecucion).count(), 2
+        )
+        self.assertEqual(
+            ejecucion.resoluciones.get(elemento_id=self.operacion_a.pk).resultado,
+            "nuevo",
+        )
+        self.assertEqual(
+            ejecucion.resoluciones.get(elemento_id=second.pk).resultado,
+            "nuevo",
+        )
+        costos = list(IntentoCosto.objects.filter(ejecucion=ejecucion).order_by("intento"))
+        self.assertEqual([costo.intento for costo in costos], [1, 2])
+        self.assertEqual(
+            [costo.costo_api for costo in costos],
+            [Decimal("2.50"), Decimal("5.00")],
+        )
+        self.assertTrue(all(costo.estimado for costo in costos))
 
     def test_company_b_cannot_trigger_or_read_company_a_execution(self):
         from informes.pipeline import solicitar_diagnostico

@@ -1,6 +1,7 @@
 """Diagnosis orchestration from a frozen formula to a queued report review."""
 
 from collections.abc import Callable
+from decimal import Decimal
 
 from django.db import transaction
 
@@ -18,11 +19,22 @@ from investigacion import (
     run_research,
 )
 from productos.models import Operacion, Version
+from telemetria.models import ResolucionElemento
+from telemetria.services import (
+    registrar_costo_intento,
+    registrar_resolucion_elemento,
+)
 
 from .models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from .reutilizacion import capturar_dependencias
 
 Research = Callable[[str], ResearchResult]
+ResolutionClassifier = Callable[..., str]
+
+# Documented provisional estimate: COP 10,000 / 1M input tokens and COP
+# 30,000 / 1M output tokens. It is replaced by provider billing reconciliation.
+COP_POR_TOKEN_ENTRADA = Decimal("0.01")
+COP_POR_TOKEN_SALIDA = Decimal("0.03")
 
 
 def solicitar_diagnostico(
@@ -187,14 +199,97 @@ def _store_claim(
     return aseveracion
 
 
+def _research_claims(result):
+    """Accept either run_research output or ResearchRunner's public result."""
+    synthesis = getattr(result, "synthesis", result)
+    return synthesis.claims
+
+
+def _result_token_usages(result):
+    """Extract checkpoint token counts without depending on runner internals."""
+    checkpoints = getattr(result, "checkpoints", None)
+    if checkpoints is not None:
+        return [
+            checkpoint.token_usage
+            for checkpoint in checkpoints
+            if checkpoint.token_usage
+        ]
+    usage = getattr(result, "token_usage", None)
+    return [usage] if usage else []
+
+
+def _estimated_api_cost(usages):
+    """Aggregate known tokens; total-only usage uses the input-token rate."""
+    if not usages:
+        return None
+    input_tokens = 0
+    output_tokens = 0
+    total_only_tokens = 0
+    for usage in usages:
+        input_tokens += usage.get("input_tokens", 0)
+        output_tokens += usage.get("output_tokens", 0)
+        if not usage.get("input_tokens") and not usage.get("output_tokens"):
+            total_only_tokens += usage.get("total_tokens", 0)
+    cost = (
+        Decimal(input_tokens + total_only_tokens) * COP_POR_TOKEN_ENTRADA
+        + Decimal(output_tokens) * COP_POR_TOKEN_SALIDA
+    )
+    return cost.quantize(Decimal("0.01"))
+
+
+def _default_resolution_classifier(*, research_used, resolved, **_context):
+    """Classify the pipeline's explicit source path.
+
+    Claims supplied before processing represent approved acervo knowledge and
+    need no research. Claims produced by this research run are wholly new; no
+    stored claims leave the element pending. A classifier injected by an acervo
+    integration can return ``mixto`` (or override another outcome) using the
+    request timestamp supplied in its context.
+    """
+    if not resolved:
+        return ResolucionElemento.Resultado.PENDIENTE
+    if research_used:
+        return ResolucionElemento.Resultado.NUEVO
+    return ResolucionElemento.Resultado.ACERVO
+
+
+def _record_operation_resolution(
+    ejecucion,
+    operacion,
+    classifier,
+    *,
+    research_used,
+    resolved,
+):
+    resultado = classifier(
+        ejecucion=ejecucion,
+        operacion=operacion,
+        fecha_solicitud=ejecucion.fecha,
+        research_used=research_used,
+        resolved=resolved,
+    )
+    return registrar_resolucion_elemento(
+        ejecucion,
+        tipo=ResolucionElemento.Tipo.OPERACION,
+        elemento_id=operacion.pk,
+        resultado=resultado,
+    )
+
+
 def ejecutar_diagnostico(
-    ejecucion: EjecucionAnalisis, *, research: Research | None = None
+    ejecucion: EjecucionAnalisis,
+    *,
+    research: Research | None = None,
+    resolution_classifier: ResolutionClassifier | None = None,
 ) -> RevisionInforme:
-    """Research every operation, persist its claims, and queue DatosCol review."""
+    """Research operations, persist claims, telemetry, and queue DatosCol review."""
     research = research or run_research
+    resolution_classifier = resolution_classifier or _default_resolution_classifier
     ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
     ejecucion.intentos += 1
     ejecucion.save(update_fields=["intentos"])
+    attempt_number = ejecucion.intentos
+    token_usages = []
     step = "preparing research"
     try:
         version = ejecucion.version
@@ -208,6 +303,17 @@ def ejecutar_diagnostico(
         )
         for operacion in operaciones:
             if operacion.pk in completed_operation_ids:
+                if not ejecucion.resoluciones.filter(
+                    tipo=ResolucionElemento.Tipo.OPERACION,
+                    elemento_id=operacion.pk,
+                ).exists():
+                    _record_operation_resolution(
+                        ejecucion,
+                        operacion,
+                        resolution_classifier,
+                        research_used=False,
+                        resolved=True,
+                    )
                 continue
             step = f"operation {operacion.pk} (order {operacion.orden})"
             decision = egress.evaluate(
@@ -218,11 +324,27 @@ def ejecutar_diagnostico(
             )
             if decision.action not in (EgressAction.ALLOW, EgressAction.REDACT):
                 _pending_assertion(ejecucion, operacion, decision.reason)
+                _record_operation_resolution(
+                    ejecucion,
+                    operacion,
+                    resolution_classifier,
+                    research_used=False,
+                    resolved=False,
+                )
                 continue
 
             result = research(decision.payload.question)
-            for claim in result.claims:
+            token_usages.extend(_result_token_usages(result))
+            claims = _research_claims(result)
+            for claim in claims:
                 _store_claim(ejecucion, operacion, claim, verifier)
+            _record_operation_resolution(
+                ejecucion,
+                operacion,
+                resolution_classifier,
+                research_used=True,
+                resolved=bool(claims),
+            )
 
         step = "completing execution and queuing review"
         with transaction.atomic():
@@ -242,3 +364,13 @@ def ejecutar_diagnostico(
         ejecucion.detalle_fallo = f"{step}: {type(exc).__name__}: {exc}"
         ejecucion.save(update_fields=["detalle_fallo"])
         raise
+    finally:
+        estimated_cost = _estimated_api_cost(token_usages)
+        registrar_costo_intento(
+            ejecucion,
+            intento=attempt_number,
+            costo_api=estimated_cost,
+            costo_compute=(Decimal("0.00") if estimated_cost is not None else None),
+            origen=ejecucion.origen,
+            estimado=estimated_cost is not None,
+        )

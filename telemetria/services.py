@@ -8,13 +8,16 @@ executions are excluded; drafts without an execution have no origin to filter.
 upper-bound proxy measured from the execution request, not from actual en_cola.
 
 Only allowlisted counts, rates and cohort dates leave the analytics functions.
-Raw motives are classified internally and never returned. Unit-cost and
-acervo-reuse indicators are deferred until their source tracking exists. The
+Raw motives are classified internally and never returned. Unit costs use COP
+without currency conversion; unknown amount components are reported separately
+and estimated amounts are identified. Acervo reuse covers first-approved
+diagnoses and keeps pending elements outside the reuse denominator. The
 Metabase connection and its read-only database role remain server-phase work.
 """
 
 from collections import defaultdict
 from datetime import timedelta
+from decimal import Decimal
 from statistics import median
 import unicodedata
 
@@ -24,10 +27,16 @@ from django.utils import timezone
 
 from informes.models import EdicionAseveracion, EjecucionAnalisis, RevisionInforme
 from productos.models import Version
-from telemetria.models import HitoUso
+from telemetria.models import (
+    HitoUso,
+    IntentoCosto,
+    ResolucionElemento,
+    TrabajoRevision,
+)
 
 VENTANA_DIAS = 30
 MINIMO_EMPRESAS = 3
+TARIFA_REVISION_HORA = Decimal("90000")
 
 
 def registrar_hito(empresa, tipo, referencia_id, origen="cliente"):
@@ -39,6 +48,68 @@ def registrar_hito(empresa, tipo, referencia_id, origen="cliente"):
         defaults={"origen": origen},
     )
     return hito
+
+
+def registrar_costo_intento(
+    ejecucion,
+    *,
+    intento,
+    costo_api=None,
+    costo_compute=None,
+    moneda="COP",
+    origen=None,
+    estimado=False,
+):
+    """Create or reconcile the single cost row for one real execution attempt."""
+    if isinstance(intento, bool) or not isinstance(intento, int) or intento < 1:
+        raise ValueError("Attempt number must be a positive integer.")
+    for amount in (costo_api, costo_compute):
+        if amount is not None and Decimal(amount) < 0:
+            raise ValueError("Cost amounts cannot be negative.")
+    return IntentoCosto.objects.update_or_create(
+        ejecucion=ejecucion,
+        intento=intento,
+        defaults={
+            "empresa": ejecucion.empresa,
+            "costo_api": costo_api,
+            "costo_compute": costo_compute,
+            "moneda": moneda,
+            "origen": origen or ejecucion.origen,
+            "estimado": estimado,
+        },
+    )[0]
+
+
+def registrar_trabajo_revision(revision, minutos, *, origen=None):
+    """Append active reviewer minutes; queue time is never included."""
+    if isinstance(minutos, bool) or not isinstance(minutos, int) or minutos < 1:
+        raise ValueError("Reviewer minutes must be a positive integer.")
+    return TrabajoRevision.objects.create(
+        empresa=revision.empresa,
+        revision=revision,
+        minutos=minutos,
+        origen=origen or revision.ejecucion.origen,
+    )
+
+
+def registrar_resolucion_elemento(ejecucion, *, tipo, elemento_id, resultado):
+    """Create or update one request-time acervo outcome without retry duplicates."""
+    if tipo not in ResolucionElemento.Tipo.values:
+        raise ValueError("Unknown resolution element type.")
+    if resultado not in ResolucionElemento.Resultado.values:
+        raise ValueError("Unknown acervo resolution result.")
+    if (
+        isinstance(elemento_id, bool)
+        or not isinstance(elemento_id, int)
+        or elemento_id < 1
+    ):
+        raise ValueError("Element ID must be a positive integer.")
+    return ResolucionElemento.objects.update_or_create(
+        ejecucion=ejecucion,
+        tipo=tipo,
+        elemento_id=elemento_id,
+        defaults={"empresa": ejecucion.empresa, "resultado": resultado},
+    )[0]
 
 
 def _ejecuciones_cliente():
@@ -288,3 +359,144 @@ def obtener_tasa_correccion_devolucion():
         "tasa_cientifica": _tasa(len(cientificos), denominador),
         "tasa_editorial": _tasa(len(editoriales), denominador),
     }
+
+
+def _cohorte(ejecuciones):
+    """Restrict an optional execution queryset/iterable to client diagnoses."""
+    if ejecuciones is None:
+        queryset = EjecucionAnalisis.objects.all()
+    elif hasattr(ejecuciones, "filter"):
+        queryset = ejecuciones
+    else:
+        ids = [getattr(item, "pk", item) for item in ejecuciones]
+        queryset = EjecucionAnalisis.objects.filter(pk__in=ids)
+    return queryset.filter(
+        tipo=EjecucionAnalisis.Tipo.DIAGNOSTICO,
+        origen=EjecucionAnalisis.Origen.CLIENTE,
+    )
+
+
+def _diagnosticos_aprobados(ejecuciones=None):
+    return _cohorte(ejecuciones).filter(
+        revisiones__estado=RevisionInforme.Estado.PUBLICADA,
+        revisiones__fecha_decision__isnull=False,
+    ).distinct()
+
+
+def costo_por_diagnostico_aprobado(ejecuciones=None):
+    """Return COP work per distinct approved diagnosis in a closed cohort.
+
+    Closed means a terminal, dated review decision. All attempt costs and active
+    review minutes in that cohort enter the numerator, including returned or
+    otherwise unapproved work. Unknown amount components do not become zero in
+    coverage reporting. No exchange-rate assumption is made: non-COP rows are
+    rejected until a conversion basis is configured.
+    """
+    cerradas = list(
+        _cohorte(ejecuciones)
+        .filter(
+            revisiones__estado__in=(
+                RevisionInforme.Estado.DEVUELTA,
+                RevisionInforme.Estado.PUBLICADA,
+                RevisionInforme.Estado.SUSTITUIDA,
+                RevisionInforme.Estado.INVALIDADA,
+            ),
+            revisiones__fecha_decision__isnull=False,
+        )
+        .distinct()
+        .values("id")
+    )
+    ejecucion_ids = {row["id"] for row in cerradas}
+    intentos = list(
+        IntentoCosto.objects.filter(
+            ejecucion_id__in=ejecucion_ids,
+            origen=HitoUso.Origen.CLIENTE,
+        ).values(
+            "costo_api", "costo_compute", "moneda", "estimado"
+        )
+    )
+    if any(row["moneda"] != "COP" for row in intentos):
+        raise ValueError("Unit-cost analytics currently require COP amounts.")
+
+    total = Decimal("0.00")
+    estimado = Decimal("0.00")
+    faltantes = 0
+    for row in intentos:
+        for field in ("costo_api", "costo_compute"):
+            amount = row[field]
+            if amount is None:
+                faltantes += 1
+                continue
+            total += amount
+            if row["estimado"]:
+                estimado += amount
+
+    minutos = sum(
+        TrabajoRevision.objects.filter(
+            revision__ejecucion_id__in=ejecucion_ids,
+            origen=HitoUso.Origen.CLIENTE,
+        ).values_list("minutos", flat=True)
+    )
+    total += Decimal(minutos) * TARIFA_REVISION_HORA / Decimal("60")
+    aprobados = _diagnosticos_aprobados(
+        EjecucionAnalisis.objects.filter(pk__in=ejecucion_ids)
+    ).count()
+    total = total.quantize(Decimal("0.01"))
+    return {
+        "moneda": "COP",
+        "solicitudes_cerradas": len(ejecucion_ids),
+        "diagnosticos_aprobados": aprobados,
+        "costo_total": total,
+        "costo_unitario": (
+            (total / aprobados).quantize(Decimal("0.01")) if aprobados else None
+        ),
+        "proporcion_estimada": float(estimado / total) if total else None,
+        "importes_faltantes": faltantes,
+    }
+
+
+def reuso_acervo(ejecuciones=None):
+    """Return three aggregate reuse series for first-approved diagnoses.
+
+    Each execution is counted once even if approval was recorded repeatedly.
+    The cohort itself is the aggregate breakdown and is suppressed below three
+    companies. Pending elements have counts but never enter the denominator.
+    """
+    aprobadas = list(_diagnosticos_aprobados(ejecuciones).values("id", "empresa_id"))
+    empresa_ids = {row["empresa_id"] for row in aprobadas}
+    if len(empresa_ids) < MINIMO_EMPRESAS:
+        return None
+    ejecucion_ids = {row["id"] for row in aprobadas}
+    resoluciones = ResolucionElemento.objects.filter(ejecucion_id__in=ejecucion_ids)
+
+    resultado = {
+        "empresas": len(empresa_ids),
+        "diagnosticos_aprobados": len(ejecucion_ids),
+    }
+    for tipo, plural in (
+        (ResolucionElemento.Tipo.OPERACION, "operaciones"),
+        (ResolucionElemento.Tipo.COMPUESTO, "compuestos"),
+        (ResolucionElemento.Tipo.REFERENCIA, "referencias"),
+    ):
+        conteos = {
+            categoria: resoluciones.filter(tipo=tipo, resultado=categoria).count()
+            for categoria in ResolucionElemento.Resultado.values
+        }
+        denominador = sum(
+            conteos[categoria]
+            for categoria in (
+                ResolucionElemento.Resultado.ACERVO,
+                ResolucionElemento.Resultado.NUEVO,
+                ResolucionElemento.Resultado.MIXTO,
+            )
+        )
+        resultado[plural] = {
+            "acervo": conteos[ResolucionElemento.Resultado.ACERVO],
+            "nuevo": conteos[ResolucionElemento.Resultado.NUEVO],
+            "mixto": conteos[ResolucionElemento.Resultado.MIXTO],
+            "pendientes": conteos[ResolucionElemento.Resultado.PENDIENTE],
+            "tasa_reuso": _tasa(
+                conteos[ResolucionElemento.Resultado.ACERVO], denominador
+            ),
+        }
+    return resultado
