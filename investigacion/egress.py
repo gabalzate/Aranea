@@ -1,6 +1,7 @@
 """Deterministic de-identification boundary for outbound inference payloads."""
 
 from collections import Counter
+from decimal import Decimal
 from enum import Enum
 import re
 
@@ -69,6 +70,50 @@ def _meaningful(text: str) -> bool:
     return any(character.isalnum() for character in text)
 
 
+_QUANTITY_PATTERN = re.compile(
+    r"^(?P<number>[+-]?(?:\d+(?:[.,]\d+)?|[.,]\d+))\s*(?P<unit>.*)$"
+)
+_UNIT_ALIASES = {
+    alias: canonical
+    for canonical, aliases in {
+        "%": ("%", "percent", "per cent", "por ciento", "porcentaje"),
+        "g": ("g", "gram", "grams", "gramo", "gramos"),
+        "kg": ("kg", "kilogram", "kilograms", "kilogramo", "kilogramos"),
+        "mg": ("mg", "milligram", "milligrams", "miligramo", "miligramos"),
+        "ml": (
+            "ml",
+            "milliliter",
+            "milliliters",
+            "millilitre",
+            "millilitres",
+            "mililitro",
+            "mililitros",
+        ),
+        "l": ("l", "liter", "liters", "litre", "litres", "litro", "litros"),
+        "h": ("h", "hr", "hrs", "hour", "hours", "hora", "horas"),
+        "min": ("min", "minute", "minutes", "minuto", "minutos"),
+        "s": ("s", "second", "seconds", "segundo", "segundos"),
+    }.items()
+    for alias in aliases
+}
+
+
+def _canonical_quantity(quantity: str) -> tuple[str, ...]:
+    """Return a numeric value and normalized unit, or normalized free text."""
+
+    normalized = _normalize(quantity)
+    match = _QUANTITY_PATTERN.fullmatch(normalized)
+    if match is None:
+        return ("text", normalized)
+    number = Decimal(match.group("number").replace(",", "."))
+    canonical_number = "0" if number == 0 else format(number, "f")
+    if "." in canonical_number:
+        canonical_number = canonical_number.rstrip("0").rstrip(".")
+    unit = _normalize(match.group("unit"))
+    canonical_unit = _UNIT_ALIASES.get(unit, unit)
+    return ("quantity", canonical_number, canonical_unit)
+
+
 def _covers_recipe(candidate: list[RecipeItem], private: list[RecipeItem]) -> bool:
     """Return whether candidate contains every private proportion.
 
@@ -78,31 +123,69 @@ def _covers_recipe(candidate: list[RecipeItem], private: list[RecipeItem]) -> bo
 
     if not private:
         return False
-    required = Counter(_normalize(item.quantity) for item in private)
-    disclosed = Counter(_normalize(item.quantity) for item in candidate)
+    required = Counter(_canonical_quantity(item.quantity) for item in private)
+    disclosed = Counter(_canonical_quantity(item.quantity) for item in candidate)
     return all(disclosed[quantity] >= count for quantity, count in required.items())
+
+
+def _step_tokens(step: str) -> tuple[str, ...]:
+    return tuple(_normalize(step).split())
+
+
+def _tokens_contain(sequence: tuple[str, ...], part: tuple[str, ...]) -> bool:
+    return bool(part) and any(
+        sequence[start : start + len(part)] == part
+        for start in range(len(sequence) - len(part) + 1)
+    )
+
+
+def _steps_overlap(first: tuple[str, ...], second: tuple[str, ...]) -> bool:
+    if not first or not second:
+        return first == second
+    return _tokens_contain(first, second) or _tokens_contain(second, first)
 
 
 def _contains_ordered_process(candidate: list[str], private: list[str]) -> bool:
     if not private:
         return False
-    wanted = [_normalize(step) for step in private]
-    proposed = [_normalize(step) for step in candidate]
+    wanted = [_step_tokens(step) for step in private]
+    proposed = [_step_tokens(step) for step in candidate]
     size = len(wanted)
     return any(
-        proposed[start : start + size] == wanted
+        all(
+            _steps_overlap(proposed_step, wanted_step)
+            for proposed_step, wanted_step in zip(
+                proposed[start : start + size], wanted
+            )
+        )
         for start in range(len(proposed) - size + 1)
     )
 
 
 def _covers_process(candidate: list[str], private: list[str]) -> bool:
-    """Across calls, disclosing every operation enables process reconstruction."""
+    """Match disclosed steps one-to-one to ordered private step positions."""
 
     if not private:
         return False
-    required = Counter(_normalize(step) for step in private)
-    disclosed = Counter(_normalize(step) for step in candidate)
-    return all(disclosed[step] >= count for step, count in required.items())
+    wanted = [_step_tokens(step) for step in private]
+    proposed = [_step_tokens(step) for step in candidate]
+    assigned: dict[int, int] = {}
+
+    def assign(private_index: int, seen: set[int]) -> bool:
+        for candidate_index, proposed_step in enumerate(proposed):
+            if candidate_index in seen or not _steps_overlap(
+                proposed_step, wanted[private_index]
+            ):
+                continue
+            seen.add(candidate_index)
+            if candidate_index not in assigned or assign(
+                assigned[candidate_index], seen
+            ):
+                assigned[candidate_index] = private_index
+                return True
+        return False
+
+    return all(assign(private_index, set()) for private_index in range(len(wanted)))
 
 
 class EgressFilter:
