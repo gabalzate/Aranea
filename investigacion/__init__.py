@@ -14,6 +14,7 @@ from .europe_pmc import EuropePMCClient
 from .http import AcademicSearchError
 from .models import AcademicResult
 from .openalex import OpenAlexClient
+from .passage import resolver_pasaje
 from .pubmed import PubMedClient
 from .research import (
     CandidateCitation,
@@ -61,5 +62,6 @@ __all__ = [
     "PubMedClient",
     "Settings",
     "get_settings",
+    "resolver_pasaje",
     "run_research",
 ]

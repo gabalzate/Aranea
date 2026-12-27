@@ -182,6 +182,45 @@ class DiagnosisPipelineTests(InformesFixtureTestCase):
         self.assertEqual(revision.ejecucion, ejecucion)
         self.assertEqual(revision.empresa, self.empresa_a)
 
+    def test_execution_resolves_missing_supporting_passage(self):
+        from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
+
+        def verification_without_passage(claim):
+            verification = verification_for(claim)
+            verification.canonical.abstract = ""
+            return verification
+
+        ejecucion = solicitar_diagnostico(self.version_a)
+        with (
+            mock.patch("informes.pipeline.CitationVerifier") as verifier_class,
+            mock.patch(
+                "informes.pipeline.resolver_pasaje",
+                return_value="A resolved source-backed passage.",
+                create=True,
+            ) as resolver,
+        ):
+            verifier_class.return_value.verify.side_effect = (
+                verification_without_passage
+            )
+            ejecutar_diagnostico(
+                ejecucion,
+                research=lambda _question: research_result(
+                    "Heat changes the matrix.", "10.1000/verified"
+                ),
+            )
+
+        assertion = ejecucion.aseveraciones.get()
+        self.assertEqual(assertion.verificacion, "verified")
+        self.assertEqual(assertion.certeza, Aseveracion.Certeza.PROBABLE)
+        self.assertEqual(
+            assertion.fuente_pasaje, "A resolved source-backed passage."
+        )
+        resolver.assert_called_once_with(
+            doi="10.1000/verified",
+            pmid=None,
+            title="Authoritative mixing study",
+        )
+
     def test_stored_claim_captures_operation_and_parameter_dependencies(self):
         from informes import models as informes_models
         from informes.pipeline import ejecutar_diagnostico

@@ -14,6 +14,7 @@ from investigacion import (
     PrivateContext,
     RecipeItem,
     ResearchResult,
+    resolver_pasaje,
     run_research,
 )
 from productos.models import Operacion, Version
@@ -129,14 +130,22 @@ def _citation_fields(verifications: list[CitationVerification]) -> dict:
     )
     canonical = selected.canonical
     claim = selected.claim
+    doi = (canonical.doi if canonical else None) or claim.doi or ""
+    pmid = (canonical.pmid if canonical else None) or claim.pmid or ""
+    title = (canonical.title if canonical else None) or claim.title or ""
+    passage = (canonical.supporting_passage or "") if canonical else ""
+    if canonical is not None and not passage and (doi or title):
+        passage = resolver_pasaje(
+            doi=doi or None,
+            pmid=pmid or None,
+            title=title or None,
+        )
     return {
-        "fuente_doi": (canonical.doi if canonical else None) or claim.doi or "",
-        "fuente_pmid": (canonical.pmid if canonical else None) or claim.pmid or "",
-        "fuente_titulo": (canonical.title if canonical else None) or claim.title or "",
+        "fuente_doi": doi,
+        "fuente_pmid": pmid,
+        "fuente_titulo": title,
         "fuente_url": canonical.source_url if canonical else "",
-        "fuente_pasaje": (
-            canonical.supporting_passage or "" if canonical else ""
-        ),
+        "fuente_pasaje": passage,
         "verificacion": selected.status,
     }
 
