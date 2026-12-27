@@ -42,10 +42,13 @@ def guardar_borrador(instancia, cambios=None):
     if not isinstance(instancia, (Concepto, Relacion)):
         raise TypeError("Solo los conceptos y relaciones admiten borradores.")
 
+    sinonimos = []
     if instancia.pk is not None and (
         instancia.version_id is None
         or instancia.version.estado != VersionOntologia.Estado.CANDIDATA
     ):
+        if isinstance(instancia, Concepto):
+            sinonimos = list(instancia.sinonimos.all())
         instancia = copy(instancia)
         instancia.pk = None
         instancia._state.adding = True
@@ -57,6 +60,11 @@ def guardar_borrador(instancia, cambios=None):
     if isinstance(instancia, Concepto):
         instancia.estado = Concepto.Estado.CANDIDATO
     instancia.save()
+    for sinonimo in sinonimos:
+        sinonimo.pk = None
+        sinonimo._state.adding = True
+        sinonimo.concepto = instancia
+        sinonimo.save()
     return instancia
 
 
@@ -164,6 +172,8 @@ def certificar_version(version, revisores, respondedor):
     ).exclude(pk=version.pk).update(estado=VersionOntologia.Estado.RETIRADA)
     version.estado = VersionOntologia.Estado.ACTIVA
     version.save(update_fields=("estado",))
-    version.conceptos.update(estado=Concepto.Estado.ACTIVO)
+    version.conceptos.exclude(estado=Concepto.Estado.RETIRADO).update(
+        estado=Concepto.Estado.ACTIVO
+    )
     version.revisores.set(revisores)
     return version

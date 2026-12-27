@@ -158,6 +158,33 @@ class DraftGovernanceTests(TestCase):
         self.assertEqual(relacion_original.version, activa)
         self.assertEqual(obtener_o_crear_version_candidata(), candidata)
 
+    def test_editing_active_concept_clones_its_synonyms(self):
+        activa = VersionOntologia.objects.create(
+            numero=1, estado=VersionOntologia.Estado.ACTIVA, cambios="Vigente"
+        )
+        original = Concepto.objects.create(
+            nombre="Horneado",
+            tipo="operacion",
+            estado=Concepto.Estado.ACTIVO,
+            version=activa,
+        )
+        Sinonimo.objects.create(concepto=original, termino="Hornear", idioma="es")
+        Sinonimo.objects.create(concepto=original, termino="Baking", idioma="en")
+
+        editado = guardar_concepto_borrador(original, nombre="Horneado en seco")
+
+        self.assertNotEqual(editado.pk, original.pk)
+        self.assertEqual(editado.version.estado, VersionOntologia.Estado.CANDIDATA)
+        self.assertEqual(
+            list(
+                editado.sinonimos.order_by("termino").values_list(
+                    "termino", "idioma"
+                )
+            ),
+            [("Baking", "en"), ("Hornear", "es")],
+        )
+        self.assertEqual(original.sinonimos.count(), 2)
+
     def test_retire_sets_retirado_and_delete_preserves_active_and_retired(self):
         activa = VersionOntologia.objects.create(
             numero=1, estado="activa", cambios="Vigente"
@@ -255,6 +282,18 @@ class CertificationTests(TestCase):
         self.assertEqual(self.activa.estado, "activa")
         self.assertEqual(self.candidata.revisores.count(), 0)
 
+    def test_empty_reviewers_block_certification_without_state_change(self):
+        with self.assertRaisesMessage(
+            ErrorCertificacion, "Se requiere al menos un revisor superusuario."
+        ):
+            certificar_version(self.candidata, [], self.respuesta_correcta)
+
+        self.candidata.refresh_from_db()
+        self.activa.refresh_from_db()
+        self.assertEqual(self.candidata.estado, VersionOntologia.Estado.CANDIDATA)
+        self.assertEqual(self.activa.estado, VersionOntologia.Estado.ACTIVA)
+        self.assertEqual(self.candidata.revisores.count(), 0)
+
     def test_routine_certification_uses_one_reviewer_and_retires_previous(self):
         concepto = Concepto.objects.create(
             nombre="Horneado", tipo="operacion", version=self.candidata
@@ -273,6 +312,34 @@ class CertificationTests(TestCase):
         self.assertEqual(
             VersionOntologia.objects.filter(estado="activa").count(), 1
         )
+
+    def test_certification_preserves_concepts_retired_in_candidate(self):
+        activo = Concepto.objects.create(
+            nombre="Horneado", tipo="operacion", version=self.candidata
+        )
+        retirado = Concepto.objects.create(
+            nombre="Tostado", tipo="operacion", version=self.candidata
+        )
+        retirar_concepto(retirado)
+
+        certificada = certificar_version(
+            self.candidata, [self.revisor], self.respuesta_correcta
+        )
+
+        activo.refresh_from_db()
+        retirado.refresh_from_db()
+        self.activa.refresh_from_db()
+        self.assertEqual(certificada.estado, VersionOntologia.Estado.ACTIVA)
+        self.assertEqual(activo.estado, Concepto.Estado.ACTIVO)
+        self.assertEqual(retirado.estado, Concepto.Estado.RETIRADO)
+        self.assertEqual(self.activa.estado, VersionOntologia.Estado.RETIRADA)
+        self.assertEqual(
+            VersionOntologia.objects.filter(
+                estado=VersionOntologia.Estado.ACTIVA
+            ).count(),
+            1,
+        )
+        self.assertEqual(list(certificada.revisores.all()), [self.revisor])
 
     def test_diana_and_norma_require_a_second_distinct_reviewer(self):
         for tipo in ("diana", "norma"):
