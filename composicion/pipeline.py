@@ -12,7 +12,7 @@ from investigacion import run_research
 from ontologia.models import Compuesto
 from productos.models import Operacion, Version
 
-from .models import OpcionMejora, ResultadoComposicion
+from .models import ContenidoCompuesto, OpcionMejora, ResultadoComposicion
 
 Research = Callable[[str], str]
 
@@ -59,6 +59,53 @@ def _initial_inventory(ingredientes):
                 compuesto_nombre="" if compuesto else ingrediente.nombre,
                 cantidad=ingrediente.cantidad,
                 unidad=ingrediente.unidad,
+            )
+        )
+    return inventory
+
+
+def _compound_inventory(ingredientes):
+    """Decompose declared ingredient contents without changing ingredient items."""
+    contenidos = (
+        ContenidoCompuesto.objects.filter(ingrediente__in=ingredientes)
+        .select_related("ingrediente", "compuesto")
+        .order_by("ingrediente_id", "pk")
+    )
+    inventory = []
+    for contenido in contenidos:
+        ingrediente = contenido.ingrediente
+        cantidad = ingrediente.cantidad * contenido.fraccion
+        estimado = (
+            contenido.procedencia == ContenidoCompuesto.Procedencia.ESTIMADA
+        )
+        supuestos = [
+            f"Contenido de {contenido.compuesto.nombre} en "
+            f"{ingrediente.nombre}: {ingrediente.cantidad} "
+            f"{ingrediente.unidad} × fracción {contenido.fraccion} = "
+            f"{cantidad} {ingrediente.unidad}; procedencia de la fracción: "
+            f"{contenido.procedencia}."
+        ]
+        if contenido.supuestos.strip():
+            supuestos.append(contenido.supuestos.strip())
+        if estimado:
+            supuestos.append(
+                "ESTIMACIÓN: la fracción de contenido no es un valor medido; "
+                "pendiente de validación."
+            )
+        inventory.append(
+            _InventoryItem(
+                compuesto=contenido.compuesto,
+                compuesto_nombre="",
+                cantidad=cantidad,
+                unidad=ingrediente.unidad,
+                procedencia=ResultadoComposicion.Procedencia.ESTIMADA,
+                certeza=(
+                    Aseveracion.Certeza.PROBABLE
+                    if estimado
+                    else Aseveracion.Certeza.CONFIRMADA
+                ),
+                estimated_input=estimado,
+                supuestos=supuestos,
             )
         )
     return inventory
@@ -111,6 +158,24 @@ def _apply_operation(item, operacion, research):
     item.procedencia = ResultadoComposicion.Procedencia.ESTIMADA
     item.estimated_input = True
     item.certeza = _least_certain(item.certeza, Aseveracion.Certeza.PROBABLE)
+    return item
+
+
+def _apply_compound_operation(item, operacion, research):
+    """Reuse operation matching while making retention-factor provenance explicit."""
+    rule = _matching_rule(item, operacion)
+    item = _apply_operation(item, operacion, research)
+    if rule is not None and rule.factor_retencion is not None:
+        item.supuestos.append(
+            f"{operacion.tipo}: se aplicó "
+            f"factor_retencion={rule.factor_retencion} a "
+            f"{rule.compuesto_origen.nombre}. ESTIMACIÓN: el factor de "
+            "retención es provisional, no un valor medido; pendiente de "
+            "validación experimental."
+        )
+        item.certeza = _least_certain(
+            item.certeza, Aseveracion.Certeza.PROBABLE
+        )
     return item
 
 
@@ -167,15 +232,20 @@ def calcular_composicion(
     step = "preparando el inventario"
     try:
         inventory = _initial_inventory(ingredientes)
+        compound_inventory = _compound_inventory(ingredientes)
         for operacion in version.operaciones.order_by("orden", "pk"):
             step = f"operación {operacion.pk} ({operacion.tipo or 'sin clasificar'})"
             inventory = [
                 _apply_operation(item, operacion, research) for item in inventory
             ]
+            compound_inventory = [
+                _apply_compound_operation(item, operacion, research)
+                for item in compound_inventory
+            ]
 
         step = "guardando resultados y creando la revisión"
         with transaction.atomic():
-            for item in inventory:
+            for item in [*inventory, *compound_inventory]:
                 _store_result(ejecucion, version, item)
             ejecucion.transition_to(EjecucionAnalisis.Estado.COMPLETADA)
             revision = RevisionInforme.objects.create(
