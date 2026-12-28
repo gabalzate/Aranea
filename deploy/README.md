@@ -132,42 +132,43 @@ runs `deploy/postgres/init/01-databases.sh`. It:
 1. activates `CREATE EXTENSION IF NOT EXISTS vector` in the ARANEA database;
 2. creates the non-superuser ARANEA role and transfers database ownership to it;
 3. creates a separate Metabase metadata database and owner;
-4. creates the read-only Metabase login, grants current and future table SELECT
-   privileges, enforces read-only transactions, and sets a 30-second statement
-   timeout.
+4. creates the dedicated Metabase reader login, enforces read-only transactions,
+   and sets a 30-second statement timeout.
 
-The initialization directory is not rerun for an existing volume. Back up
-before changing roles, and apply equivalent SQL manually for an existing
-cluster. The following is the read-only-role portion; run it as a database
-administrator in the ARANEA database and replace the placeholder password and
-role names if the configured names differ:
+The bootstrap file also contains broad `public`-schema SELECT grants. Those are
+**not** the final analytics permission boundary. After the initial Django
+migration, and before configuring Metabase, applying
+[`metabase/roles.sql`](metabase/roles.sql) is mandatory even on a new volume. It
+creates the configured reader if necessary, rotates its password, revokes every
+direct/private-schema privilege and grants SELECT only on the six approved
+`analytics` views. The script is idempotent and uses the same Compose environment
+variables as the bootstrap:
 
-```sql
-CREATE EXTENSION IF NOT EXISTS vector;
-CREATE ROLE aranea_metabase_ro LOGIN CONNECTION LIMIT 10
-    PASSWORD 'replace-with-an-independent-random-password';
-GRANT CONNECT ON DATABASE aranea TO aranea_metabase_ro;
-GRANT USAGE ON SCHEMA public TO aranea_metabase_ro;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO aranea_metabase_ro;
-ALTER DEFAULT PRIVILEGES FOR ROLE aranea_app IN SCHEMA public
-    GRANT SELECT ON TABLES TO aranea_metabase_ro;
-ALTER ROLE aranea_metabase_ro IN DATABASE aranea
-    SET default_transaction_read_only = on;
-ALTER ROLE aranea_metabase_ro IN DATABASE aranea
-    SET statement_timeout = '30s';
+```sh
+# Run from the repository root after python manage.py migrate.
+docker compose exec -T db sh -c '
+  exec psql --set=ON_ERROR_STOP=1 \
+    --username "$POSTGRES_USER" \
+    --dbname "$POSTGRES_DB" \
+    --set=app_database="$POSTGRES_DB" \
+    --set=app_user="$ARANEA_APP_USER" \
+    --set=reader_user="$METABASE_READER_USER" \
+    --set=reader_password="$METABASE_READER_PASSWORD"
+' < deploy/metabase/roles.sql
 ```
 
-If the role already exists, do not recreate it; grant any missing privileges
-and rotate its password with `ALTER ROLE`. Re-run the `GRANT SELECT` and default
-privileges statements after restoring a cluster with different ownership.
-Metabase dashboards should query approved PostgreSQL views where possible, so
-future schema changes do not unintentionally broaden analytics access.
+The initialization directory is not rerun for an existing volume. Back up before
+changing roles. Re-run the role script after restoring a cluster with different
+ownership or changing the approved view set. Never replace it with a blanket
+`GRANT SELECT ON ALL TABLES IN SCHEMA public`.
 
 After Metabase starts, create its administrator account and add a PostgreSQL
-connection using **host `db`, port `5432`, database `aranea`, and the
-`METABASE_READER_USER` credentials**. Do not use the ARANEA application role,
-the Metabase metadata role, or the bootstrap superuser for dashboards. The
-`metabase` database is only Metabase's internal metadata store.
+connection using **host `db`, port `5432`, the ARANEA database, and the
+`METABASE_READER_USER` credentials**, exposing only the `analytics` schema. Do
+not use the ARANEA application role, the Metabase metadata role, or the bootstrap
+superuser for dashboards. The `metabase` database is only Metabase's internal
+metadata store. The [Metabase guide](metabase/README.md) contains the full
+connection, dashboard, privacy-verification, and AGPL instructions.
 
 ## 4. Deploy with plain Docker Compose
 
@@ -184,6 +185,8 @@ docker compose ps db
 # Build the image and apply Django and Procrastinate schema migrations
 # explicitly, outside request serving.
 docker compose run --rm web python manage.py migrate
+
+# Now apply deploy/metabase/roles.sql as shown in section 3 (required).
 
 # Start web, Metabase, and Caddy (and db if it is not already running).
 docker compose up -d
@@ -206,6 +209,7 @@ migrate, and restart:
 ```sh
 docker compose build web
 docker compose run --rm web python manage.py migrate
+# Re-apply deploy/metabase/roles.sql as shown in section 3.
 docker compose up -d
 docker compose logs --tail=100 web
 ```
@@ -294,8 +298,9 @@ Before real customer data is accepted:
 - Build and start the stack on the actual server; run migrations, verify both
   HTTPS hostnames, test certificate renewal, and exercise authenticated PDF
   upload/download and tenant-isolation checks.
-- Verify Metabase cannot write with its read-only connection and cannot reach
-  the public internet directly through a published port.
+- Verify Metabase cannot write, cannot read `public.cuentas_empresa` or any
+  other private table, and cannot reach the public internet directly through a
+  published port. Use the `SET ROLE` check in the Metabase guide.
 - Load-test Gunicorn and tune workers/timeouts from measurements. The default
   three sync workers are a starting point, not a capacity guarantee.
 - Pin and test an immutable Metabase release, then establish a security-update

@@ -1,7 +1,7 @@
 """Milestone recording and read-only operational analytics.
 
-The ORM service is used instead of SQL views so the source-schema limitations
-stay explicit. ``Empresa`` has no creation timestamp, so its earliest user's
+The ORM services and ``analytics.*`` SQL views keep the source-schema
+limitations explicit. ``Empresa`` has no creation timestamp, so its earliest user's
 ``date_joined`` is the cohort-date proxy. Companies with only evaluacion/demo
 executions are excluded; drafts without an execution have no origin to filter.
 ``RevisionInforme`` also has no queue-entry timestamp, so review wait is an
@@ -12,7 +12,8 @@ Raw motives are classified internally and never returned. Unit costs use COP
 without currency conversion; unknown amount components are reported separately
 and estimated amounts are identified. Acervo reuse covers first-approved
 diagnoses and keeps pending elements outside the reuse denominator. The
-Metabase connection and its read-only database role remain server-phase work.
+The migration-owned views mirror these functions; live Metabase server
+validation remains deployment work.
 """
 
 from collections import defaultdict
