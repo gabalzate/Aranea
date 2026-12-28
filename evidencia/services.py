@@ -66,7 +66,8 @@ def _claim_blocks(ficha):
 
 def render_ficha_html(ficha, *, fecha_emision=None):
     """Render the fixed template; branding can only change the primary color."""
-    version = ficha.revision.ejecucion.version
+    ejecucion = ficha.revision.ejecucion
+    version = ejecucion.version
     return render_to_string(
         "evidencia/ficha_pdf.html",
         {
@@ -74,6 +75,7 @@ def render_ficha_html(ficha, *, fecha_emision=None):
             "revision": ficha.revision,
             "version": version,
             "producto": version.producto,
+            "version_ontologia": ejecucion.version_ontologia,
             "claims": _claim_blocks(ficha),
             "fecha_emision": fecha_emision or timezone.localdate(),
         },

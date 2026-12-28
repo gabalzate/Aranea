@@ -10,6 +10,7 @@ from django.core.management.base import CommandError
 
 from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from informes.tests import InformesFixtureTestCase
+from ontologia.models import VersionOntologia
 from investigacion import (
     AcademicResult,
     CandidateCitation,
@@ -212,6 +213,50 @@ class DiagnosisPipelineTests(InformesFixtureTestCase):
         self.assertEqual(revision.estado, RevisionInforme.Estado.EN_COLA)
         self.assertEqual(revision.ejecucion, ejecucion)
         self.assertEqual(revision.empresa, self.empresa_a)
+
+    def test_execution_records_active_ontology_version_and_preserves_it(self):
+        from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
+
+        original = VersionOntologia.objects.create(
+            numero=1,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Initial certified ontology.",
+        )
+        ejecucion = solicitar_diagnostico(self.version_a)
+
+        ejecutar_diagnostico(
+            ejecucion,
+            research=lambda _question: ResearchResult(
+                summary="Summary", claims=[]
+            ),
+        )
+
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.version_ontologia, original)
+        original.estado = VersionOntologia.Estado.RETIRADA
+        original.save(update_fields=["estado"])
+        VersionOntologia.objects.create(
+            numero=2,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Later certified ontology.",
+        )
+        ejecucion.refresh_from_db()
+        self.assertEqual(ejecucion.version_ontologia, original)
+
+    def test_execution_without_active_ontology_version_stores_none(self):
+        from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
+
+        ejecucion = solicitar_diagnostico(self.version_a)
+        ejecutar_diagnostico(
+            ejecucion,
+            research=lambda _question: ResearchResult(
+                summary="Summary", claims=[]
+            ),
+        )
+
+        ejecucion.refresh_from_db()
+        self.assertIsNone(ejecucion.version_ontologia)
+        self.assertEqual(ejecucion.estado, EjecucionAnalisis.Estado.COMPLETADA)
 
     def test_execution_resolves_missing_supporting_passage(self):
         from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico

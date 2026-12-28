@@ -5,10 +5,12 @@ from unittest import mock
 
 from django.contrib.auth import get_user_model
 from django.urls import reverse
+from django.utils import timezone
 
 from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
 from informes.tests import InformesFixtureTestCase
+from ontologia.models import VersionOntologia
 from investigacion import (
     AcademicResult,
     CandidateCitation,
@@ -131,6 +133,33 @@ class OwnerDiagnosisViewTests(InformesViewsFixtureTestCase):
         self.assertContains(response, "Fallida")
         self.assertContains(response, "requiere atención")
         self.assertNotContains(response, "internal research detail")
+
+    def test_execution_detail_shows_recorded_ontology_version_and_date(self):
+        original = VersionOntologia.objects.create(
+            numero=7,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Report ontology.",
+        )
+        ejecucion = self.create_execution(version_ontologia=original)
+        original.estado = VersionOntologia.Estado.RETIRADA
+        original.save(update_fields=["estado"])
+        VersionOntologia.objects.create(
+            numero=8,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Later ontology.",
+        )
+        self.client.force_login(self.user_a)
+
+        response = self.client.get(
+            reverse("ejecucion_detail", args=[ejecucion.pk])
+        )
+
+        self.assertContains(response, "Versión de ontología: 7")
+        self.assertContains(
+            response,
+            timezone.localtime(original.fecha).strftime("%d/%m/%Y %H:%M"),
+        )
+        self.assertNotContains(response, "Versión de ontología: 8")
 
     def test_published_revision_shows_assertions_and_sources_read_only(self):
         revision = self.create_queued_revision()

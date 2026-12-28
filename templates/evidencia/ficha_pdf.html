@@ -85,6 +85,7 @@
 
   <footer>
     Versión del producto: {{ version.numero }} ·
+    Versión de ontología: {% if version_ontologia %}{{ version_ontologia.numero }}{% else %}no registrada{% endif %} ·
     Revisión aprobada: #{{ revision.pk }} ·
     Fecha: {{ fecha_emision|date:"d/m/Y" }}
   </footer>

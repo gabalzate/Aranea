@@ -7,7 +7,17 @@
       <h1>Estado del análisis</h1>
       <p class="lede">{{ ejecucion.version.producto.nombre }} — Versión {{ ejecucion.version.numero }}</p>
     </div>
-    <p class="record-meta">Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+    <div class="record-meta">
+      <p>Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+      <p>
+        {% if ejecucion.version_ontologia %}
+          Versión de ontología: {{ ejecucion.version_ontologia.numero }} ·
+          {{ ejecucion.version_ontologia.fecha|date:"d/m/Y H:i" }}
+        {% else %}
+          Versión de ontología: no registrada
+        {% endif %}
+      </p>
+    </div>
   </header>
 
   {% if ejecucion.estado == "fallida" %}

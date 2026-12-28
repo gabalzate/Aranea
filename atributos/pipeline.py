@@ -11,6 +11,7 @@ from django.db import transaction
 
 from composicion.models import ResultadoComposicion
 from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
+from informes.ontology import capturar_version_ontologia
 from ontologia.models import NormaAplicable
 from productos.models import Version
 
@@ -281,6 +282,7 @@ def generar_atributos(
         estado=EjecucionAnalisis.Estado.PENDIENTE,
     )
     ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
+    capturar_version_ontologia(ejecucion)
     step = "preparando candidatos e hipótesis"
     try:
         resultados = list(

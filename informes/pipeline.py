@@ -26,6 +26,7 @@ from telemetria.services import (
 )
 
 from .models import Aseveracion, EjecucionAnalisis, RevisionInforme
+from .ontology import capturar_version_ontologia
 from .reutilizacion import capturar_dependencias
 
 Research = Callable[[str], ResearchResult]
@@ -286,6 +287,7 @@ def ejecutar_diagnostico(
     research = research or run_research
     resolution_classifier = resolution_classifier or _default_resolution_classifier
     ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
+    capturar_version_ontologia(ejecucion)
     ejecucion.intentos += 1
     ejecucion.save(update_fields=["intentos"])
     attempt_number = ejecucion.intentos

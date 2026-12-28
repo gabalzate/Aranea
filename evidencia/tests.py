@@ -14,6 +14,7 @@ from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from informes.pipeline import ejecutar_diagnostico, solicitar_diagnostico
 from informes.tests import InformesFixtureTestCase
 from investigacion import ResearchClaim, ResearchResult
+from ontologia.models import VersionOntologia
 
 from .models import FichaEvidencia
 
@@ -165,6 +166,31 @@ class EvidencePDFTests(FichaFixtureTestCase):
         self.assertIn("Versión del producto: 1", text)
         self.assertIn(f"Revisión aprobada: #{self.revision.pk}", text)
         self.assertIn(f"Fecha: {timezone.localdate():%d/%m/%Y}", text)
+
+    def test_pdf_footer_keeps_the_execution_ontology_version(self):
+        from evidencia.services import render_ficha_pdf
+
+        original = VersionOntologia.objects.create(
+            numero=7,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Evidence ontology.",
+        )
+        ejecucion = self.revision.ejecucion
+        ejecucion.version_ontologia = original
+        ejecucion.save(update_fields=["version_ontologia"])
+        original.estado = VersionOntologia.Estado.RETIRADA
+        original.save(update_fields=["estado"])
+        VersionOntologia.objects.create(
+            numero=8,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Later ontology.",
+        )
+        self.approve()
+
+        text = pdf_text(render_ficha_pdf(self.ficha))
+
+        self.assertIn("Versión de ontología: 7", text)
+        self.assertNotIn("Versión de ontología: 8", text)
 
     def test_pdf_excludes_discarded_assertions(self):
         from evidencia.services import render_ficha_pdf

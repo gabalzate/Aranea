@@ -48,7 +48,7 @@ def execution_detail(request, pk):
     """Show only the owner's execution and only published report content."""
     ejecucion = get_object_or_404(
         EjecucionAnalisis.objects.for_user(request.user).select_related(
-            "version__producto"
+            "version__producto", "version_ontologia"
         ),
         pk=pk,
     )

@@ -10,6 +10,7 @@ from django.db import models
 
 from cuentas.managers import TenantManager
 from cuentas.models import Empresa
+from ontologia.models import VersionOntologia
 from productos.models import Operacion, Version
 
 
@@ -64,6 +65,13 @@ class EjecucionAnalisis(models.Model):
     )
     version = models.ForeignKey(
         Version, on_delete=models.CASCADE, related_name="ejecuciones_analisis"
+    )
+    version_ontologia = models.ForeignKey(
+        VersionOntologia,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="ejecuciones_analisis",
     )
     tipo = models.CharField(
         max_length=20, choices=Tipo.choices, default=Tipo.DIAGNOSTICO
