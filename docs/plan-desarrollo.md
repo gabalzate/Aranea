@@ -262,6 +262,32 @@ La ficha identifica la versión del producto, la revisión aprobada y la fecha.
 
 ---
 
+### 3.12 Asesor de procesos INVIMA
+
+ARANEA guía al dueño sobre el trámite regulatorio de su producto ante el
+INVIMA, sin sustituir la firma formal (§3.7). A partir de la categoría del
+producto y de sus atributos/declaraciones, el asesor:
+
+1. **Requisitos aplicables:** lista las `NormaAplicable` del acervo que
+   condicionan el producto y cada declaración (artículo, condición, umbral,
+tarifa), con su fuente y vigencia.
+2. **Ruta del trámite:** según la categoría de alimento o bebida y el nivel de
+   riesgo, indica la vía que corresponde (registro, notificación o permiso
+   sanitario), los pasos del proceso y los documentos que exige cada etapa.
+   La ruta se apoya en el acervo y en investigación acotada con citas
+   verificadas; no inventa requisitos.
+3. **Pendientes por candidato:** cada atributo/declaración muestra qué falta
+   para poder comunicarse (medición, cribado, revisión normativa) y qué paso
+   del trámite lo destraba.
+4. **Remisión a aliados:** cuando se requiere revisión o firma formal, remite
+   al cliente con los especialistas regulatorios aliados de DatosCol, con el
+   expediente y los requisitos ya reunidos.
+
+El asesor es orientación, no asesoría legal; DatosCol valida la ruta antes de
+mostrarla al dueño, y la firma formal ante el INVIMA queda con los aliados.
+Toda afirmación normativa lleva procedencia y certeza, y una norma no
+verificada no se presenta como aplicable.
+
 ## 4. Arquitectura
 
 ### 4.1 Stack
