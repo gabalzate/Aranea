@@ -1,61 +1,162 @@
 # ARANEA
 
-Platform for food and beverage companies to analyze how they make their
-product, compare it with documented practice, decide what to improve, and
-gather evidence for distributors. The owner declares what they do
-(ingredients, quantities, process steps in their own words); ARANEA searches
-the scientific literature and fills the knowledge gaps with verified
-citations; DatosCol reviews and validates every claim before the owner sees
-it. Every company's data is isolated from every other company's.
+ARANEA is a scientific-evidence platform for food and beverage companies. A
+product owner declares what they actually do—ingredients, quantities, process
+steps and conditions, in their own words. ARANEA investigates the scientific
+literature to fill knowledge gaps, verifies citation identifiers and metadata
+against authoritative sources, and keeps provenance and certainty attached to
+every assertion. DatosCol then reviews the sources, supporting passages and
+wording before publication.
 
-The buildable units of the development plan are implemented. See
-`docs/plan-trabajo.md` for the plan and `odd/tasks/` for the per-feature
-specifications and evidence. Still deferred (they need external inputs or the
-owner): the Hetzner/Coolify server, pgvector semantic search, Wompi billing,
-transactional email, the visual design, and the Metabase connection.
+**Nothing is claimed without backing.** A model-generated statement is not, by
+itself, evidence. Unresolved citations remain pending and inconsistent ones are
+flagged as mismatches; DatosCol reviews and validates the result. Laboratory
+measurements retain their own provenance rather than being presented as
+literature estimates. Each company's private records are isolated from every
+other company's.
 
-## Platform overview
+Repository: <https://github.com/gabalzate/Aranea> · Main development branch:
+`main` · User-facing interface: Spanish.
 
-One Django project (`aranea`) with top-level apps:
+## Architecture at a glance
 
-| App | What it does |
+ARANEA is a **Django modular monolith**, not a collection of microservices:
+
+- **Django + server-rendered templates + HTMX** for accounts, product records,
+  review queues, the ontology workshop and private downloads. HTMX and
+  Cytoscape.js are vendored locally; there is no Node build or runtime CDN.
+- **PostgreSQL + pgvector** for tenant records, the structured scientific
+  acervo, ontology versions, embeddings and telemetry. Semantic retrieval uses
+  model-specific embeddings and exact cosine distance.
+- **`investigacion`**, a Django-free Python package, for Pydantic AI inference
+  through **NaN.builders**, academic search, deterministic citation
+  verification, egress de-identification and resumable research checkpoints.
+  It receives authorized context from Django and does not access the database.
+- **WeasyPrint** for distributor evidence PDFs, plus validated private storage
+  and download of laboratory report PDFs.
+- A **dark operational interface with mint accents**, editorial serif headings,
+  grotesque body text and monospaced metadata.
+- Foreground **Django management commands** for the scientific workflow. No
+  asynchronous worker is installed or configured.
+
+The conceptual model has three levels: a code-defined metamodel, a shared and
+governed ontology/acervo, and tenant-owned instances. See
+[`docs/arquitectura.md`](docs/arquitectura.md) for the module diagram, research
+trust boundaries and governance rules.
+
+## Application map
+
+The following names match `INSTALLED_APPS` in `aranea/settings.py`, except
+`investigacion`, which is deliberately a standalone Python package rather than
+a Django app.
+
+| Module | Responsibility |
 | --- | --- |
-| `cuentas` | Companies and users, login, tenant isolation, superuser-only admin |
-| `productos` | Product, draft/frozen versions, ingredients, ordered process steps, parameters; version comparison |
-| `investigacion` | Django-free research package: academic search (OpenAlex, Crossref, Europe PMC, PubMed), fail-closed citation verifier, egress de-identification filter, Pydantic AI agent on NaN, resumable step runner |
-| `informes` | Diagnosis pipeline, assertions with provenance/certainty, the DatosCol review queue and publication, derived-version conclusion reuse |
-| `ontologia` | Shared structured acervo and the dynamic ontology with governance (draft versions, retire-not-delete, recurrence, differentiated certification) and the Taller de ontología |
-| `composicion` | Composition estimate (quantity × acervo transformations) and ranked improvement options |
-| `atributos` | Candidate attributes, regulatory declarations and hypotheses from the acervo and norms |
-| `decisiones` | Investment decisions with the range rule, triggering screening or lab assays |
-| `cribado` | Screening package export and idempotent result import |
-| `validacion` | Lab registry, samples, report PDFs and measured results into review |
-| `evidencia` | Distributor evidence PDF (WeasyPrint) with approval and invalidation gates |
-| `telemetria` | Usage milestones and read-only operational analytics |
+| `cuentas` | Companies (`Empresa`), custom users, authentication, tenant-scoped querysets and superuser-only account administration |
+| `productos` | Products, draft/frozen versions, ingredients, ordered process steps, parameters, maquila/missing-data marks and version comparison |
+| `investigacion` | OpenAlex, Crossref, Europe PMC and PubMed clients; NaN inference and embeddings; fail-closed citation verification; passage retrieval; egress filtering; four-step resumable research runs |
+| `informes` | Diagnosis execution, assertions with provenance/certainty and review layers, dependency lineage, derived-version conclusion reuse, DatosCol review and publication |
+| `ontologia` | Shared structured acervo, dynamic concepts/relations/synonyms, pgvector semantic search, governance, workshop and graph, and OWL/SKOS export |
+| `composicion` | Deterministic quantity × acervo-transformation estimates with inherited provenance/certainty, plus ranked improvement options |
+| `atributos` | Candidate attributes, regulatory declarations and mechanistic hypotheses with per-candidate evidence requirements |
+| `decisiones` | Investment decisions with the range rule; starts molecular screening or laboratory-assay workflows |
+| `cribado` | Screening requests and pairs, ZIP package export with manifest, and validated, checksummed, idempotent CSV/JSON result import |
+| `evidencia` | Branded distributor evidence PDFs with fixed legends, approval gates and download suspension on invalidation |
+| `validacion` | Laboratories, samples/lots, private report PDF upload/download and measured analytical results routed into review |
+| `telemetria` | Usage milestones, attempt costs, reviewer work, acervo-resolution records and aggregate operational analytics |
 
-The scientific loop runs through management commands (each takes a product id
-and `--empresa`): `diagnosticar`, `componer`, `mejorar`, `atributos`,
-`decidir`; screening uses `exportar_cribado` / `importar_cribado`. Inference
-uses the NaN.builders API; the key is read from `.env` at runtime and never
-logged.
+## End-to-end workflow
 
-## Stack
+The implemented domain flow is:
 
-- Python 3.14, managed with [uv](https://docs.astral.sh/uv/)
-- Django (latest stable) with PostgreSQL (psycopg 3 driver)
-- HTMX served from a local file (`static/vendor/htmx.min.js`), no CDN at runtime
-- Modular monolith: one Django project (`aranea`) with the top-level apps
-  listed above; no extra services
+1. **Formula and process.** The owner creates a product and an editable draft
+   version, records ingredients and quantities, describes ordered process
+   steps, and marks third-party operations or missing parameters. Saving a form
+   does not start an analysis.
+2. **Diagnosis.** Requesting diagnosis freezes the version idempotently. The
+   `diagnosticar` command investigates each operation through the egress
+   boundary, verifies candidate citations and stores assertions in an execution.
+3. **Review and publication.** A report revision enters DatosCol's queue.
+   Reviewers inspect assertions, citations and passages, record the applicable
+   bibliographic/structural/mechanistic checks, correct with a reason or return
+   the revision, and publish with reviewer/date audit information. The owner
+   reads published content; publication is the human gate, not model output.
+4. **Composition.** `componer` calculates the finished-product estimate from
+   ingredient quantities and applicable acervo transformations. Results carry
+   provenance and certainty and enter review.
+5. **Improvements.** After a published diagnosis, `mejorar` generates options
+   with expected benefit, risk and a way to verify the change, ranked by
+   explicit relevance criteria, and routes them through review.
+6. **Attributes and declarations.** After published composition, `atributos`
+   generates candidates from acervo and regulatory rules, including hypotheses
+   and each candidate's screening, measurement or regulatory-review needs.
+7. **Decision.** `decidir` records `cribado`, `ensayo` or `no_invertir`, the
+   owner's range rule and an optional result. A screening decision creates a
+   request; an assay decision creates the laboratory sample workflow.
+8. **Evidence acquisition, when required.** Screening is exported, computed
+   outside ARANEA and imported without third-party cluster credentials.
+   Laboratory PDFs and measured results remain associated with sample, lot and
+   product version and return to review. Neither screening nor an assay is
+   mandatory for every product.
+9. **Distributor evidence PDF.** DatosCol approves distributor-facing text and
+   backing. WeasyPrint renders each claim with provenance, certainty and
+   applicable conditions together; invalidation blocks further downloads.
+10. **Versions.** Recipe/process corrections create derived drafts. The version
+    comparison shows ingredient, process and revision-history changes;
+    dependency-aware diagnosis reuse preserves valid conclusions and reopens
+    affected ones for renewed review.
 
-Note: the long-term plan calls for pgvector, but it is not installed on
-this machine and this slice does not use it; only plain PostgreSQL is
-required.
+The browser currently covers product/formula management, diagnosis status and
+publication, DatosCol review, the ontology workshop, laboratory pages and
+evidence download. Composition, improvements, attributes, decisions and
+screening interchange are operated through management commands and the back
+office; they are not a background job system.
+
+## Management commands
+
+Run commands from the repository root with the database and environment
+configured. `PRODUCT_ID` is numeric. For commands with `--empresa`, `COMPANY`
+is the exact company name or its numeric ID. Live research and embeddings
+require `NAN_API_KEY`, can incur provider cost and make external requests.
+
+The main scientific sequence is:
+
+```sh
+uv run python manage.py diagnosticar PRODUCT_ID --empresa COMPANY
+uv run python manage.py componer PRODUCT_ID --empresa COMPANY
+uv run python manage.py mejorar PRODUCT_ID --empresa COMPANY
+uv run python manage.py atributos PRODUCT_ID --empresa COMPANY
+uv run python manage.py decidir PRODUCT_ID --empresa COMPANY \
+  --tipo ensayo --regla "Measure the lot before communicating this attribute" \
+  --resultado "Assay requested" --laboratorio LABORATORY_NAME_OR_ID
+```
+
+`diagnosticar` selects the latest draft, falling back to the latest version.
+The other product commands select the latest frozen version, falling back to
+the latest version. `decidir --tipo` accepts `cribado`, `ensayo` or
+`no_invertir`; `--resultado` and `--laboratorio` are optional command flags,
+subject to the decision service's validation.
+
+The remaining commands are:
+
+| Command | Purpose |
+| --- | --- |
+| `uv run python manage.py exportar_cribado SOLICITUD_ID [DESTINO]` | Export one screening request as a ZIP; defaults to `<package_id>.zip` |
+| `uv run python manage.py importar_cribado SOLICITUD_ID ARCHIVO` | Validate and import a CSV/JSON result file idempotently |
+| `uv run python manage.py respaldar_aseveraciones [--empresa COMPANY]` | Backfill supporting passages for existing bibliographic assertions that lack them |
+| `uv run python manage.py aceptacion` | Run seven deterministic end-to-end acceptance checks with local controlled research; roll back all scenario data and verify the kefir reference snapshot is unchanged |
+| `uv run python manage.py regenerar_embeddings` | Regenerate and completely replace active-concept/synonym vectors for the configured embedding model |
+| `uv run python manage.py enriquecer_ontologia [--empresa COMPANY] [--producto ID]` | Enrich the sourced **Maní de limón** drying case and classify its specific process step; defaults are company `Test1`, product `10`, so supply both for another intended target |
+| `uv run python manage.py exportar_ontologia --out PATH [--format FORMAT]` | Export the active ontology with `FORMAT` set to `turtle`, `xml` or `both`; `both` writes `.ttl` and `.rdf` from the supplied base path |
+
+These are operator-managed foreground commands: the deployment does not
+schedule, enqueue or automatically retry them.
 
 ## Configuration
 
-Settings read everything from environment variables. An optional
-`.env` file in the project root (gitignored) is loaded automatically;
-variables already exported in the shell always win over `.env`. Example:
+Django settings and the research package read environment variables. An
+optional `.env` in the repository root is loaded automatically; variables
+already exported in the shell take precedence. Never commit `.env` or API keys.
 
 ```dotenv
 DJANGO_SECRET_KEY=change-me-in-production
@@ -66,146 +167,161 @@ DJANGO_DB_USER=
 DJANGO_DB_PASSWORD=
 DJANGO_DB_HOST=
 DJANGO_DB_PORT=
+
+# Required only for live inference and embedding generation
+NAN_API_KEY=
+NAN_BASE_URL=https://api.nan.builders/v1
+NAN_MODEL=qwen4-max
+NAN_EMBEDDING_MODEL=qwen3-embedding
+OPENALEX_MAILTO=
 ```
 
-| Variable | Meaning | Default | Production |
-| --- | --- | --- | --- |
-| `DJANGO_SECRET_KEY` | Secret key for sessions and signing | unset: a development-only key is allowed when `DJANGO_DEBUG` is on; **startup fails** with a placeholder or missing key when `DJANGO_DEBUG` is off | **must** be set to a random value |
-| `DJANGO_DEBUG` | Debug mode (`true`/`1`/`yes` enables it) | `false` (off) | keep off |
-| `DJANGO_ALLOWED_HOSTS` | Comma-separated allowed hosts | `localhost,127.0.0.1` | your domain(s) |
-| `DJANGO_DB_NAME` | PostgreSQL database name | `aranea` | your database |
-| `DJANGO_DB_USER` | Database user (empty = OS user via local socket) | empty | your database user |
-| `DJANGO_DB_PASSWORD` | Database password | empty | your database password |
-| `DJANGO_DB_HOST` | Database host (empty = local socket) | empty | your database host |
-| `DJANGO_DB_PORT` | Database port (empty = default 5432) | empty | your database port |
+| Variable | Meaning and default |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Sessions and signing. With debug on or during tests, an unset key has a development-only fallback. With debug off, startup fails if it is missing or a placeholder; production requires a random secret. |
+| `DJANGO_DEBUG` | `true`, `1` or `yes` enables debug; default is off. Keep it off in production. |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated hosts; default `localhost,127.0.0.1`. |
+| `DJANGO_DB_NAME` | PostgreSQL database; default `aranea`. |
+| `DJANGO_DB_USER`, `DJANGO_DB_PASSWORD` | Database credentials; empty user means the OS user over a local socket. |
+| `DJANGO_DB_HOST`, `DJANGO_DB_PORT` | Empty host means local socket; empty port uses PostgreSQL's default. |
+| `NAN_API_KEY` | NaN.builders key, required for live research and embeddings but not ordinary CRUD. Excluded from settings repr; never log it. |
+| `NAN_BASE_URL` | Inference endpoint; default `https://api.nan.builders/v1`. |
+| `NAN_MODEL` | Inference model; default `qwen4-max`. |
+| `NAN_EMBEDDING_MODEL` | Embedding model; default `qwen3-embedding`. Vectors from different models are not comparable. |
+| `OPENALEX_MAILTO` | Optional contact for the OpenAlex polite pool. |
 
-Generate a secret key with:
+Generate a Django secret with:
 
 ```sh
 uv run python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
 ```
 
-## Setup
+## Local setup and run
 
-Prerequisites: Python 3.14, uv, and a local PostgreSQL server (the OS user
-must be allowed to create databases, e.g. a superuser).
+Prerequisites:
 
-Debug mode is off by default, and the signing key has no built-in default
-outside development, so development commands need debug mode enabled.
-Either `export DJANGO_DEBUG=true` in your shell or put it in your `.env`
-file. `uv run python manage.py test` is the only command that works
-without any configuration.
+- Python 3.14 or newer and [uv](https://docs.astral.sh/uv/);
+- PostgreSQL with the **pgvector** extension available;
+- permission to create the development/test databases and the `vector`
+  extension (the ontology migration runs `CREATE EXTENSION vector`).
+
+Debug is off by default. Either export `DJANGO_DEBUG=true` or use the `.env`
+example above for local development.
 
 ```sh
-# 1. Install dependencies (creates .venv and uses uv.lock)
+# 1. Install locked dependencies (creates .venv)
 uv sync
 
-# 2. Create the development database (only once; skip if it exists)
+# 2. Create the development database once; skip if it already exists
 createdb aranea
 
-# 3. Apply migrations
+# 3. Apply migrations, including pgvector setup
 DJANGO_DEBUG=true uv run python manage.py migrate
 
-# 4. One-off: create the operator company record for DatosCol staff
-#    (superusers belong to a company like every other user)
+# 4. One-off: create the operator company for DatosCol staff
 DJANGO_DEBUG=true uv run python manage.py shell -c 'from cuentas.models import Empresa; Empresa.objects.get_or_create(nombre="DatosCol", defaults={"categoria": "operador"})'
 
 # 5. Create a staff superuser belonging to that company
 DJANGO_DEBUG=true uv run python manage.py createsuperuser --username <name> --empresa "DatosCol"
-#    Non-interactive: DJANGO_SUPERUSER_PASSWORD=... plus --noinput
+# Non-interactive: also set DJANGO_SUPERUSER_PASSWORD and pass --noinput
 
 # 6. Start the development server
 DJANGO_DEBUG=true uv run python manage.py runserver
 ```
 
-Then open <http://127.0.0.1:8000/> (home page) or <http://127.0.0.1:8000/admin/>
-(Django admin).
+Open <http://127.0.0.1:8000/> or <http://127.0.0.1:8000/admin/>.
+DatosCol currently creates companies and users through the superuser-only
+admin; no credentials ship with the repository, and the planned self-service
+company approval/cancellation lifecycle is not implemented.
 
-## Running tests
+## Tests and functional acceptance
 
-The whole suite runs with one command:
+Run the complete automated suite with:
 
 ```sh
 uv run python manage.py test
 ```
 
-Tests create and destroy their own throwaway database (`test_aranea`), so
-they never touch development data.
+Tests use a throwaway PostgreSQL database (normally `test_aranea`), not the
+development database; pgvector must be available there too. The research suite
+uses mocked/test models by default rather than requiring live inference.
 
-## Accounts and tenant isolation
+After migrating a development database, the separate acceptance command
+exercises a new operation without code changes, a full flow without molecular
+screening, tenant isolation, failure/resume, reviewer return, post-publication
+invalidation and cumulative egress blocking:
 
-- `Empresa` is the tenant: a company with `nombre` and `categoria`.
-- `Usuario` is the custom user model (`AUTH_USER_MODEL = "cuentas.Usuario"`).
-  It extends Django's `AbstractUser` so all of Django's authentication,
-  password handling and admin integration keep working, and adds one
-  non-null `empresa` foreign key: every user belongs to exactly one company.
-  All users of a company have the same permissions; there are no per-user
-  roles in this slice.
-- Company users log in and out at `/accounts/login/` and `/accounts/logout/`;
-  the home page greets them with their company name.
-- Until the approval queue exists (unit U2.2, out of scope), DatosCol staff
-  create companies and users in the Django admin. A superuser is created
-  only via the custom `createsuperuser` command (`--empresa` names the
-  operator's company, e.g. "DatosCol"); no credentials ship with the
-  repository.
-- The `cuentas` admin (companies and users) is restricted to superusers:
-  a company user granted `is_staff` and even explicit view permissions gets
-  a 403, so only DatosCol staff manage these models.
-
-### How tenant scoping works
-
-`cuentas/managers.py` provides `TenantQuerySet` and `TenantManager`. Any
-model that carries a non-null `empresa` foreign key uses the manager as its
-default `objects` and serves every company-user read and write through:
-
-```python
-Model.objects.for_user(request.user)  # rows of the user's company only
+```sh
+DJANGO_DEBUG=true uv run python manage.py aceptacion
 ```
 
-`for_user()` returns nothing for anonymous users and never returns rows of
-another company, so a company can only ever reach its own data. The
-`productos` app reuses this by declaring `objects = TenantManager()` on each
-model with a non-null `empresa` FK and routing all queries through
-`for_user()` — no per-app isolation code needed.
+It uses deterministic local research and rolls back its scenario data. Run both
+the suite and acceptance command in the target environment before treating a
+release as verified.
 
-## Products, formulas and process screens
+## Design system
 
-Logged-in company users manage their products under `/productos/`:
+The implemented visual direction is **editorial dark + operational mint**:
 
-- **Product list** (`/productos/`): the company's own products only, each
-  linking to the product's draft version page. The home page links here.
-- **New product** (`/productos/new/`): name, food or drink category and
-  commercial goal, validated on the server. Creating a product also creates
-  its first draft `Version` (number 1, today's date, state `borrador`) in the
-  same transaction.
-- **Edit product** (`/productos/<id>/edit/`).
-- **Draft version page** (`/productos/<id>/`): the working screen for one
-  product's formula and process. It manages ingredients (add, edit, remove;
-  name required, quantity, unit, supplier and a maquila checkbox optional),
-  ordered process steps (add, edit, remove, move up and move down; a step
-  has a short type plus an optional free description shown under the type;
-  the type is optional too: the owner describes the step in their own words
-  and may leave the type empty, in which case the step is shown as
-  «Sin clasificar: ARANEA propondrá el tipo» until a later unit proposes a
-  type from the description; positions always stay consecutive) and, per
-  step, parameters (add, edit, remove; a value can be marked missing). A step executed by a third party
-  (maquila) with a missing parameter is highlighted as pending. Saving keeps
-  the version in `borrador`; nothing here freezes a version or runs an
-  analysis.
+- near-black background (`#0a0a0c`), layered panels, off-white text and muted
+  technical metadata;
+- mint (`#2fe6a0`) and soft mint (`#8ff5c9`) for evidence/status accents,
+  links, focus rings and the ARANEA network mark;
+- Helvetica/Arial-style grotesque for body text, Georgia-style serif for major
+  headings, and system monospace for status, labels and record metadata;
+- responsive server-rendered screens, visible keyboard focus, Spanish labels
+  and confirmation/error messages;
+- HTMX enhancements with ordinary HTML form fallbacks; locally vendored
+  Cytoscape.js for the ontology graph.
 
-Every URL carries only opaque identifiers (primary keys) and every view
-resolves its records through `objects.for_user(request.user)`, so a URL of
-one company returns 404 for a user of another; anonymous users are
-redirected to the login page. Every mutation is a POST that redirects back
-to its screen; an invalid form re-renders with errors and saves nothing.
-The draft page's mutation forms post through HTMX (served locally) and
-update the page without a reload, but every form also works as a plain
-HTML form.
+The canonical tokens and components live in `static/css/aranea.css`; the base
+shell is `templates/base.html`. Visual exploration artifacts are under
+`design/aranea-visual/`.
 
-The user-facing interface is Spanish only: labels, buttons, page titles,
-empty states and messages. Every successful mutation confirms what was
-saved with a message from Django's messages framework («Producto creado:
-…», «Ingrediente añadido: agua», «Paso movido abajo»), shown above the
-page content on full pages and inside the `#draft` fragment after an HTMX
-swap. A rejected form shows a short Spanish "not saved" line besides the
-per-field errors, and saves nothing.
+## Deployment
+
+See **[`deploy/README.md`](deploy/README.md)** for the authoritative deployment
+procedure. The repository includes Docker Compose assets for Gunicorn/Django,
+PostgreSQL 18 + pgvector, Metabase OSS and Caddy as the sole public ingress,
+plus private-media handling and encrypted PostgreSQL backup/restore scripts.
+Encrypted backup and recovery details are in `deploy/backup-restore.md`.
+
+The Hetzner server has **not** been provisioned or tested. Live DNS/TLS,
+Metabase dashboards, off-host/media recovery, production security verification
+and go-live approval remain operational work. There is deliberately no worker
+service: a future Procrastinate implementation requires application changes,
+schema, retries and monitoring before a worker container is useful.
+
+## Documentation
+
+- [Architecture overview](docs/arquitectura.md)
+- [Development plan](docs/plan-desarrollo.md)
+- [Work plan and unit dependencies](docs/plan-trabajo.md)
+- [Dynamic ontology and evidence model](docs/ontologia.md)
+- [Telemetry and analytics proposal](docs/telemetria.md)
+- [Kefir research demonstration and review material](docs/casos/)
+- [Production deployment](deploy/README.md)
+- [Feature specifications and recorded development evidence](odd/tasks/)
+
+## Current status
+
+**Implemented in the repository:** tenant-scoped accounts and product records;
+formula/process and version-comparison screens; the independent research
+package and citation/egress controls; diagnosis, review, publication and
+conclusion reuse; the governed ontology/acervo with semantic search, workshop,
+graph and OWL/SKOS export; composition, improvements, attributes and decisions;
+screening interchange; laboratory validation; evidence PDFs; telemetry records
+and aggregate indicators; the dark+mint UI; and deployment/backup artifacts.
+
+**Verification assets:** automated tests live beside the Django apps and in
+`investigacion/tests/`; `aceptacion` provides a repeatable functional check;
+`odd/tasks/` records historical test and feature evidence; and `docs/casos/`
+contains the kefir demonstration and review worksheets. These assets do not
+replace a fresh test run, DatosCol scientific sign-off, a complete comparative
+model benchmark or real-customer production acceptance.
+
+**Deferred or external:** Wompi billing, transactional email, the actual
+Hetzner/Coolify server and live Metabase connection, and the asynchronous
+worker. Company self-registration/approval/cancellation and the planned
+execution/report foreign key to a specific ontology version are also not yet
+implemented. Formal INVIMA regulatory signing is outside ARANEA's v1 scope.
