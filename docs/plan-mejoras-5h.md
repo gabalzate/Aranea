@@ -35,3 +35,11 @@ Suite completa + aceptación de cada fase; limpieza de datos de prueba; publicar
 ## Fuera de esta sesión (necesitan externos/decisión)
 Wompi, correo transaccional, servidor Hetzner, Metabase vivo, registro/autoservicio
 y ciclo de cancelación/retención (pueden entrar si el tiempo alcanza, en ese orden).
+
+## Cierre (28 de diciembre de 2026)
+Fases 1–3 implementadas y verificadas; suite completa **554 pruebas pasando**.
+- Fase 1: feedback 1–6 (categorías del inicio; navegación a la ficha; capas de revisión en fila con un botón y guardado HTMX en el lugar; Taller en tarjetas; ficha de concepto con estilo; grafo dirigido).
+- Fase 2: expediente del producto con estados de desbloqueo; pantallas web de Composición, Mejoras, Atributos, Decisiones, Validación y Mesa de cribado (disparos encolan al worker).
+- Fase 3: asesor INVIMA (§3.12) como orientación validada por DatosCol.
+- Configuración NaN: worker y corrector pasados a deepseek-v4-flash a petición del responsable.
+Pendiente: verificación manual del responsable; Wompi, correo, Hetzner, Metabase vivo, registro/cancelación; revisión nativa por corte.
