@@ -10,6 +10,7 @@ from cuentas.managers import TenantManager
 from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from informes.tests import InformesFixtureTestCase
 from investigacion import ResearchClaim, ResearchResult
+from ontologia.models import VersionOntologia
 
 from .models import OpcionMejora
 from .pipeline import generar_mejoras
@@ -139,6 +140,20 @@ class GenerarMejorasTests(MejorasTestCase):
             self.assertEqual(aseveracion.certeza, Aseveracion.Certeza.PLAUSIBLE)
         self.assertEqual(revision.estado, RevisionInforme.Estado.EN_COLA)
         self.assertEqual(revision.empresa, self.empresa_a)
+
+    def test_execution_records_active_ontology_version(self):
+        self.publicar_diagnostico()
+        ontology_version = VersionOntologia.objects.create(
+            numero=4,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Improvements ontology.",
+        )
+
+        revision = generar_mejoras(
+            self.version_a, research=lambda _question: [improvement()]
+        )
+
+        self.assertEqual(revision.ejecucion.version_ontologia, ontology_version)
 
     def test_research_failure_marks_execution_failed_with_cause(self):
         self.publicar_diagnostico()

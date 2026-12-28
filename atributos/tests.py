@@ -10,7 +10,7 @@ from composicion.models import ResultadoComposicion
 from cuentas.managers import TenantManager
 from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from informes.tests import InformesFixtureTestCase
-from ontologia.models import Compuesto, NormaAplicable
+from ontologia.models import Compuesto, NormaAplicable, VersionOntologia
 
 from .models import AtributoCandidato, Declaracion, Hipotesis
 from .pipeline import generar_atributos
@@ -163,6 +163,18 @@ class GenerarAtributosTests(AtributosFixtureTestCase):
             self.assertEqual(aseveracion.certeza, Aseveracion.Certeza.PLAUSIBLE)
         self.assertEqual(revision.estado, RevisionInforme.Estado.EN_COLA)
         self.assertEqual(revision.empresa, self.empresa_a)
+
+    def test_execution_records_active_ontology_version(self):
+        self.publicar_composicion()
+        ontology_version = VersionOntologia.objects.create(
+            numero=5,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Attributes ontology.",
+        )
+
+        revision = generar_atributos(self.version_a)
+
+        self.assertEqual(revision.ejecucion.version_ontologia, ontology_version)
 
     def test_failure_marks_execution_failed_with_cause_and_no_partial_records(self):
         self.publicar_composicion()

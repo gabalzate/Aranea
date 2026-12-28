@@ -12,7 +12,7 @@ from django.test import TestCase
 from cuentas.managers import TenantManager
 from cuentas.models import Empresa
 from informes.models import Aseveracion, EjecucionAnalisis, RevisionInforme
-from ontologia.models import Compuesto, TransformacionCompuesto
+from ontologia.models import Compuesto, TransformacionCompuesto, VersionOntologia
 from productos.models import Ingrediente, Operacion, Producto, Version
 
 from .models import ResultadoComposicion
@@ -172,6 +172,17 @@ class CalculoComposicionTests(ComposicionTestCase):
         self.assertEqual(revision.ejecucion, ejecucion)
         self.assertEqual(revision.empresa, self.empresa_a)
         self.assertEqual(revision.estado, RevisionInforme.Estado.EN_COLA)
+
+    def test_execution_records_active_ontology_version(self):
+        ontology_version = VersionOntologia.objects.create(
+            numero=3,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Composition ontology.",
+        )
+
+        revision = calcular_composicion(self.version_a)
+
+        self.assertEqual(revision.ejecucion.version_ontologia, ontology_version)
 
     def test_research_failure_marks_execution_failed_with_cause(self):
         def failing_research(_question):
