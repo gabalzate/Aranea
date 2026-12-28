@@ -10,6 +10,7 @@ from pathlib import Path
 
 DEFAULT_NAN_BASE_URL = "https://api.nan.builders/v1"
 DEFAULT_NAN_MODEL = "qwen4-max"
+DEFAULT_NAN_EMBEDDING_MODEL = "qwen3-embedding"
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
@@ -21,6 +22,7 @@ class Settings:
     nan_base_url: str = DEFAULT_NAN_BASE_URL
     nan_model: str = DEFAULT_NAN_MODEL
     openalex_mailto: str | None = None
+    nan_embedding_model: str = DEFAULT_NAN_EMBEDDING_MODEL
 
     @property
     def has_nan_api_key(self) -> bool:
@@ -72,5 +74,8 @@ def get_settings(
         nan_api_key=value("NAN_API_KEY"),
         nan_base_url=value("NAN_BASE_URL", DEFAULT_NAN_BASE_URL),
         nan_model=value("NAN_MODEL", DEFAULT_NAN_MODEL),
+        nan_embedding_model=value(
+            "NAN_EMBEDDING_MODEL", DEFAULT_NAN_EMBEDDING_MODEL
+        ),
         openalex_mailto=value("OPENALEX_MAILTO"),
     )

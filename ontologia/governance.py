@@ -11,6 +11,7 @@ from .models import (
     PreguntaCompetencia,
     Propuesta,
     Relacion,
+    Sinonimo,
     VersionOntologia,
 )
 
@@ -83,6 +84,36 @@ def retirar_concepto(concepto):
     concepto.estado = Concepto.Estado.RETIRADO
     concepto.save(update_fields=("estado",))
     return concepto
+
+
+def registrar_propuesta(
+    *,
+    termino,
+    definicion_sugerida,
+    evidencia,
+    conceptos_cercanos="",
+    umbral=0.2,
+    buscador_equivalente=None,
+):
+    """Reuse an equivalent concept or register a genuinely new proposal."""
+
+    if buscador_equivalente is None:
+        from .services import concepto_equivalente
+
+        buscador_equivalente = concepto_equivalente
+    equivalente = buscador_equivalente(termino, umbral)
+    if equivalente is not None:
+        borrador = guardar_concepto_borrador(equivalente)
+        sinonimo, _ = Sinonimo.objects.get_or_create(
+            concepto=borrador, termino=termino
+        )
+        return sinonimo
+    return Propuesta.objects.create(
+        termino=termino,
+        definicion_sugerida=definicion_sugerida,
+        evidencia=evidencia,
+        conceptos_cercanos=conceptos_cercanos,
+    )
 
 
 @transaction.atomic

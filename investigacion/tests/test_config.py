@@ -19,6 +19,7 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings.nan_api_key, "file-secret")
         self.assertEqual(settings.nan_base_url, "https://api.nan.builders/v1")
         self.assertEqual(settings.nan_model, "qwen4-max")
+        self.assertEqual(settings.nan_embedding_model, "qwen3-embedding")
         self.assertIsNone(settings.openalex_mailto)
         self.assertTrue(settings.has_nan_api_key)
 
@@ -26,13 +27,14 @@ class ConfigTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = self.write_env(
                 directory,
-                "NAN_API_KEY=file-secret\nNAN_BASE_URL=https://file.invalid/v1\nNAN_MODEL=file-model\n",
+                "NAN_API_KEY=file-secret\nNAN_BASE_URL=https://file.invalid/v1\nNAN_MODEL=file-model\nNAN_EMBEDDING_MODEL=file-embedding-model\n",
             )
             settings = get_settings(
                 environ={
                     "NAN_API_KEY": "environment-secret",
                     "NAN_BASE_URL": "https://environment.invalid/v1",
                     "NAN_MODEL": "environment-model",
+                    "NAN_EMBEDDING_MODEL": "environment-embedding-model",
                     "OPENALEX_MAILTO": "research@example.org",
                 },
                 env_file=path,
@@ -41,6 +43,9 @@ class ConfigTests(unittest.TestCase):
         self.assertEqual(settings.nan_api_key, "environment-secret")
         self.assertEqual(settings.nan_base_url, "https://environment.invalid/v1")
         self.assertEqual(settings.nan_model, "environment-model")
+        self.assertEqual(
+            settings.nan_embedding_model, "environment-embedding-model"
+        )
         self.assertEqual(settings.openalex_mailto, "research@example.org")
         self.assertNotIn("environment-secret", repr(settings))
         self.assertNotIn("environment-secret", str(settings))

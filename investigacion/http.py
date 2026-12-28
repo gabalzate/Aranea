@@ -23,20 +23,18 @@ class AcademicSearchError(RuntimeError):
         self.status_code = status_code
 
 
-def get_json(
-    client: httpx.Client,
-    url: str,
+def _request_json(
+    request,
     *,
-    params: dict[str, str | int],
     source: str,
-    max_attempts: int = 3,
-    backoff_seconds: float = 0.5,
+    max_attempts: int,
+    backoff_seconds: float,
 ) -> dict[str, Any]:
-    """GET JSON, retrying HTTP 429 and 5xx with bounded exponential backoff."""
+    """Run an HTTP request with bounded retries and typed response errors."""
 
     for attempt in range(max_attempts):
         try:
-            response = client.get(url, params=params)
+            response = request()
         except httpx.HTTPError as exc:
             raise AcademicSearchError(
                 f"{source} request failed: {type(exc).__name__}", source=source
@@ -65,6 +63,44 @@ def get_json(
         return payload
 
     raise AssertionError("retry loop must return or raise")
+
+
+def get_json(
+    client: httpx.Client,
+    url: str,
+    *,
+    params: dict[str, str | int],
+    source: str,
+    max_attempts: int = 3,
+    backoff_seconds: float = 0.5,
+) -> dict[str, Any]:
+    """GET JSON, retrying HTTP 429 and 5xx with bounded exponential backoff."""
+
+    return _request_json(
+        lambda: client.get(url, params=params),
+        source=source,
+        max_attempts=max_attempts,
+        backoff_seconds=backoff_seconds,
+    )
+
+
+def post_json(
+    client: httpx.Client,
+    url: str,
+    *,
+    payload: dict[str, Any],
+    source: str,
+    max_attempts: int = 3,
+    backoff_seconds: float = 0.5,
+) -> dict[str, Any]:
+    """POST JSON using the same retry and error policy as academic GETs."""
+
+    return _request_json(
+        lambda: client.post(url, json=payload),
+        source=source,
+        max_attempts=max_attempts,
+        backoff_seconds=backoff_seconds,
+    )
 
 
 class BaseAcademicClient:

@@ -2,6 +2,7 @@
 
 from .config import Settings, get_settings
 from .crossref import CrossrefClient
+from .embeddings import EmbeddingsClient
 from .egress import (
     EgressAction,
     EgressDecision,
@@ -45,6 +46,7 @@ __all__ = [
     "EgressAction",
     "EgressDecision",
     "EgressFilter",
+    "EmbeddingsClient",
     "EuropePMCClient",
     "FieldDifference",
     "OutboundPayload",

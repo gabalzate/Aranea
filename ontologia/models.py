@@ -4,6 +4,13 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 
+from .fields import VectorField
+
+
+# Dimension of qwen3-embedding. This model-dependent value requires a new
+# migration if NAN_EMBEDDING_MODEL changes to a model with another dimension.
+EMBEDDING_VECTOR_DIMENSION = 4096
+
 
 class TipoOperacion(models.Model):
     """An operation type recognized by the ontology."""
@@ -420,6 +427,54 @@ class Sinonimo(models.Model):
 
     def __str__(self):
         return f"{self.termino} ({self.concepto})"
+
+
+class EmbeddingVector(models.Model):
+    """One model-specific embedding owned by either a concept or a synonym."""
+
+    concepto = models.ForeignKey(
+        Concepto,
+        on_delete=models.CASCADE,
+        related_name="embeddings",
+        null=True,
+        blank=True,
+    )
+    sinonimo = models.ForeignKey(
+        Sinonimo,
+        on_delete=models.CASCADE,
+        related_name="embeddings",
+        null=True,
+        blank=True,
+    )
+    modelo = models.CharField(max_length=200)
+    embedding = VectorField(dimensions=EMBEDDING_VECTOR_DIMENSION)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(concepto__isnull=False, sinonimo__isnull=True)
+                    | models.Q(concepto__isnull=True, sinonimo__isnull=False)
+                ),
+                name="embedding_exactly_one_owner",
+            ),
+            models.UniqueConstraint(
+                fields=("concepto", "modelo"),
+                condition=models.Q(concepto__isnull=False),
+                name="embedding_concepto_modelo_unico",
+            ),
+            models.UniqueConstraint(
+                fields=("sinonimo", "modelo"),
+                condition=models.Q(sinonimo__isnull=False),
+                name="embedding_sinonimo_modelo_unico",
+            ),
+        ]
+        verbose_name = "vector de embedding"
+        verbose_name_plural = "vectores de embeddings"
+
+    def __str__(self):
+        owner = self.concepto or self.sinonimo
+        return f"{owner} ({self.modelo})"
 
 
 class Relacion(models.Model):
