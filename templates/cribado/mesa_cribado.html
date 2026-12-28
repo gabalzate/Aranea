@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% load l10n %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// CONTROL · MESA DE CRIBADO</p>
+      <h1>Mesa de cribado</h1>
+      <p class="lede">Solicitudes iniciadas desde Decisiones por candidato y versión congelada. Exporta el paquete y revisa los resultados importados.</p>
+    </div>
+  </header>
+
+  {% if solicitudes %}
+    <div class="review-list">
+      {% for solicitud in solicitudes %}
+        <article class="review-card" data-solicitud="{{ solicitud.pk }}">
+          <div class="review-card__header">
+            <h2>{{ solicitud.candidato }}</h2>
+            <span class="status-label">{{ solicitud.get_estado_display|upper }}</span>
+          </div>
+          <dl class="dl-grid">
+            <dt>Empresa</dt>
+            <dd>{{ solicitud.empresa.nombre }}</dd>
+            <dt>Producto</dt>
+            <dd>{{ solicitud.version.producto.nombre }}</dd>
+            <dt>Versión</dt>
+            <dd>Versión {{ solicitud.version.numero }}</dd>
+            <dt>Identificador del paquete</dt>
+            <dd>{{ solicitud.package_id }}</dd>
+            <dt>Estado</dt>
+            <dd>{{ solicitud.get_estado_display }}</dd>
+            <dt>Fecha</dt>
+            <dd>{{ solicitud.fecha|date:"d/m/Y H:i" }}</dd>
+            {% if solicitud.checksum_resultados %}
+              <dt>Checksum de resultados</dt>
+              <dd>{{ solicitud.checksum_resultados }}</dd>
+            {% endif %}
+          </dl>
+
+          <div class="panel">
+            <div class="section-heading">
+              <h3>Exportar paquete</h3>
+              <span class="section-index">// ZIP · MANIFIESTO</span>
+            </div>
+            <form class="inline-actions" method="post" action="{% url 'cribado_exportar' solicitud.pk %}">
+              {% csrf_token %}
+              <button class="button button--ghost" type="submit">Exportar paquete</button>
+            </form>
+          </div>
+
+          <div class="panel">
+            <div class="section-heading">
+              <h3>Importar resultados</h3>
+              <span class="section-index">// CSV O JSON</span>
+            </div>
+            <form class="form-panel" method="post" enctype="multipart/form-data" action="{% url 'cribado_importar' solicitud.pk %}">
+              {% csrf_token %}
+              <p>
+                <label for="archivo-{{ solicitud.pk }}">Archivo de resultados (CSV o JSON)</label>
+                <input id="archivo-{{ solicitud.pk }}" type="file" name="archivo" accept=".csv,.json,text/csv,application/json" required>
+                <span class="helptext">Se validan el identificador del paquete, la versión y el checksum; reimportar la misma entrega no duplica pares.</span>
+              </p>
+              <button type="submit">Importar resultados</button>
+            </form>
+          </div>
+
+          <div class="section-heading">
+            <h3>Pares importados</h3>
+            <span class="section-index">// RESULTADOS</span>
+          </div>
+          {% with pares=solicitud.pares.all %}
+            {% if pares %}
+              <div class="table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Compuesto</th>
+                      <th>Diana</th>
+                      <th>Puntuación</th>
+                      <th>Función</th>
+                      <th>Semilla</th>
+                      <th>Exhaustividad</th>
+                      <th>Veredicto de redocking</th>
+                      <th>Estado</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for par in pares %}
+                      <tr>
+                        <td>{{ par.compuesto }}</td>
+                        <td>{{ par.diana }}</td>
+                        <td>{% if par.puntuacion is not None %}{{ par.puntuacion|unlocalize }}{% else %}—{% endif %}</td>
+                        <td>{{ par.get_funcion_puntuacion_display }}</td>
+                        <td>{{ par.semilla|default_if_none:"—" }}</td>
+                        <td>{{ par.exhaustividad|default_if_none:"—" }}</td>
+                        <td>{{ par.get_veredicto_redocking_display|default:"—" }}</td>
+                        <td>{{ par.get_estado_display }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <p class="empty-state">Aún no hay resultados importados para esta solicitud.</p>
+            {% endif %}
+          {% endwith %}
+        </article>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="empty-state">No hay solicitudes de cribado registradas.</p>
+  {% endif %}
+{% endblock %}

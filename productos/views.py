@@ -405,7 +405,8 @@ def producto_expediente(request, pk):
             "atributos",
             "Atributos",
             "Candidatos, su evidencia directa y los estudios que aún requiere cada uno.",
-            nota="Sección disponible próximamente.",
+            url=reverse("atributos_producto", args=[producto.pk]),
+            accion="Ver atributos",
         )
     else:
         atributos = seccion(
@@ -423,7 +424,8 @@ def producto_expediente(request, pk):
             "decisiones",
             "Decisiones",
             "Decisión de inversión por hipótesis, con la regla de rango.",
-            nota="Sección disponible próximamente.",
+            url=reverse("decisiones_producto", args=[producto.pk]),
+            accion="Ver decisiones",
         )
     else:
         decisiones = seccion(

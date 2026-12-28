@@ -1,20 +1,68 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block content %}
-  <h1>Muestra del lote {{ muestra.lote }}</h1>
-  <dl>
-    <dt>Versión</dt>
-    <dd>{{ muestra.version }}</dd>
-    <dt>Laboratorio elegido</dt>
-    <dd>{{ muestra.laboratorio.nombre }}</dd>
-    <dt>Lote</dt>
-    <dd>{{ muestra.lote }}</dd>
-    <dt>Estado</dt>
-    <dd>{{ muestra.get_estado_display }}</dd>
-    <dt>Fecha de envío</dt>
-    <dd>{{ muestra.fecha_envio|default:"Pendiente"|date:"d/m/Y" }}</dd>
-  </dl>
-  {% if muestra.informe_pdf %}
-    <p><a href="{% url 'validacion_muestra_informe' muestra.pk %}">Ver informe del laboratorio</a></p>
-  {% endif %}
-  <p><a href="{% url 'validacion_muestras' %}">Volver a validación</a></p>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// VALIDACIÓN · MUESTRA</p>
+      <h1>Muestra del lote {{ muestra.lote }}</h1>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'validacion_muestras' %}">Volver a validación</a>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="section-heading">
+      <h2>Datos de la muestra</h2>
+      <span class="section-index">// LOTE Y LABORATORIO</span>
+    </div>
+    <dl class="dl-grid">
+      <dt>Versión</dt>
+      <dd>{{ muestra.version }}</dd>
+      <dt>Laboratorio elegido</dt>
+      <dd>{{ muestra.laboratorio.nombre }}</dd>
+      <dt>Lote</dt>
+      <dd>{{ muestra.lote }}</dd>
+      <dt>Estado</dt>
+      <dd>{{ muestra.get_estado_display }}</dd>
+      <dt>Fecha de envío</dt>
+      <dd>{{ muestra.fecha_envio|default:"Pendiente"|date:"d/m/Y" }}</dd>
+    </dl>
+    {% if muestra.informe_pdf %}
+      <p><a class="button button--ghost" href="{% url 'validacion_muestra_informe' muestra.pk %}">Ver informe del laboratorio</a></p>
+    {% endif %}
+  </section>
+
+  <section class="panel">
+    <div class="section-heading">
+      <h2>Resultados medidos</h2>
+      <span class="section-index">// PROCEDENCIA · MEDIDA</span>
+    </div>
+    {% if resultados %}
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Analito</th>
+              <th>Valor</th>
+              <th>Unidad</th>
+              <th>Método</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for resultado in resultados %}
+              <tr>
+                <td>{{ resultado.analito }}</td>
+                <td>{{ resultado.valor|unlocalize }}</td>
+                <td>{{ resultado.unidad }}</td>
+                <td>{{ resultado.metodo }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty-state">Todavía no hay resultados medidos para esta muestra.</p>
+    {% endif %}
+  </section>
 {% endblock %}

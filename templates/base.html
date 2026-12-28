@@ -31,6 +31,7 @@
         {% if user.is_superuser %}
           <nav class="topbar__nav" aria-label="Administración">
             <a href="{% url 'review_queue' %}">Revisión de informes</a>
+            <a href="{% url 'cribado_mesa' %}">Mesa de cribado</a>
             <a href="{% url 'ontologia_taller' %}">Taller de ontología</a>
           </nav>
         {% endif %}

@@ -1,37 +1,61 @@
 {% extends "base.html" %}
+{% load l10n %}
 {% block content %}
-  <h1>Validación de laboratorio</h1>
-  <p>Consulta las muestras, los lotes y los informes recibidos. El laboratorio factura directamente a tu empresa.</p>
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// VALIDACIÓN · LABORATORIO</p>
+      <h1>Validación de laboratorio</h1>
+      <p class="lede">Consulta las muestras, los lotes, los informes recibidos y los resultados medidos. El laboratorio factura directamente a tu empresa.</p>
+    </div>
+  </header>
+
   {% if muestras %}
-    <table>
-      <thead>
-        <tr>
-          <th>Versión</th>
-          <th>Lote</th>
-          <th>Laboratorio</th>
-          <th>Estado</th>
-          <th>Informe</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for muestra in muestras %}
+    <div class="table-scroll">
+      <table>
+        <thead>
           <tr>
-            <td><a href="{% url 'validacion_muestra_detail' muestra.pk %}">{{ muestra.version }}</a></td>
-            <td>{{ muestra.lote }}</td>
-            <td>{{ muestra.laboratorio.nombre }}</td>
-            <td>{{ muestra.get_estado_display }}</td>
-            <td>
-              {% if muestra.informe_pdf %}
-                <a href="{% url 'validacion_muestra_informe' muestra.pk %}">Ver informe</a>
-              {% else %}
-                Pendiente
-              {% endif %}
-            </td>
+            <th>Versión</th>
+            <th>Lote</th>
+            <th>Laboratorio</th>
+            <th>Estado</th>
+            <th>Informe</th>
+            <th>Resultados medidos</th>
           </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {% for muestra in muestras %}
+            <tr>
+              <td><a href="{% url 'validacion_muestra_detail' muestra.pk %}">{{ muestra.version }}</a></td>
+              <td>{{ muestra.lote }}</td>
+              <td>{{ muestra.laboratorio.nombre }}</td>
+              <td>{{ muestra.get_estado_display }}</td>
+              <td>
+                {% if muestra.informe_pdf %}
+                  <a href="{% url 'validacion_muestra_informe' muestra.pk %}">Ver informe</a>
+                {% else %}
+                  Pendiente
+                {% endif %}
+              </td>
+              <td>
+                {% if muestra.resultados_visibles %}
+                  <ul class="record-list">
+                    {% for resultado in muestra.resultados_visibles %}
+                      <li>
+                        <strong>{{ resultado.analito }}</strong>: {{ resultado.valor|unlocalize }} {{ resultado.unidad }}
+                        <span class="record-meta">Método: {{ resultado.metodo }}</span>
+                      </li>
+                    {% endfor %}
+                  </ul>
+                {% else %}
+                  Sin resultados medidos
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   {% else %}
-    <p>Todavía no hay muestras solicitadas para tu empresa.</p>
+    <p class="empty-state">Todavía no hay muestras solicitadas para tu empresa.</p>
   {% endif %}
 {% endblock %}
