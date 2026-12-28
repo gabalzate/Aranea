@@ -10,6 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
+from evidencia.models import FichaEvidencia
 from productos.models import Version
 
 from .forms import AssertionEditForm, ReturnRevisionForm, ReviewLayerForm
@@ -63,6 +64,15 @@ def execution_detail(request, pk):
     aseveraciones = (
         ejecucion.aseveraciones.order_by("pk") if revision_publicada else ()
     )
+    fichas_aprobadas = (
+        FichaEvidencia.objects.for_user(request.user)
+        .filter(
+            estado=FichaEvidencia.Estado.APROBADA_VIGENTE,
+            revision__ejecucion=ejecucion,
+            revision__estado=RevisionInforme.Estado.PUBLICADA,
+        )
+        .order_by("pk")
+    )
     return render(
         request,
         "informes/execution_detail.html",
@@ -70,6 +80,7 @@ def execution_detail(request, pk):
             "ejecucion": ejecucion,
             "revision_publicada": revision_publicada,
             "aseveraciones": aseveraciones,
+            "fichas_aprobadas": fichas_aprobadas,
         },
     )
 

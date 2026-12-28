@@ -11,13 +11,24 @@
 
   {% if productos %}
     <ul class="entity-list" aria-label="Listado de productos">
-      {% for producto in productos %}
+      {% for producto, fichas_aprobadas in productos_con_fichas %}
         <li class="entity-row">
           <div>
             <a class="entity-row__name" href="{% url 'version_detail' producto.pk %}">{{ producto.nombre }}</a>
             <p class="entity-row__meta">CATEGORÍA · {{ producto.categoria }}</p>
           </div>
-          <span class="status-label">FICHA DISPONIBLE</span>
+          <div>
+            {% if fichas_aprobadas %}
+              <span class="status-label">FICHA APROBADA</span>
+              <div class="inline-actions record-list__actions">
+                {% for ficha in fichas_aprobadas %}
+                  <a class="button button--ghost button--small" href="{% url 'ficha_evidencia_download' ficha.pk %}">Ver ficha de evidencia · Revisión #{{ ficha.revision_id }}</a>
+                {% endfor %}
+              </div>
+            {% else %}
+              <span class="record-meta">FICHA PENDIENTE DE APROBACIÓN</span>
+            {% endif %}
+          </div>
         </li>
       {% endfor %}
     </ul>

@@ -24,6 +24,7 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
+from evidencia.models import FichaEvidencia
 from informes.models import RevisionInforme
 from productos.forms import (
     IngredienteForm,
@@ -49,6 +50,22 @@ _FROZEN_VERSION = "Una versión congelada no se puede editar."
 def _paso_nombre(operacion):
     """The step's type, or the unclassified mark when it is empty."""
     return operacion.tipo or _SIN_CLASIFICAR
+
+
+def _approved_fichas(user, producto=None):
+    """Return approved sheets for published revisions in the user's company."""
+    fichas = (
+        FichaEvidencia.objects.for_user(user)
+        .filter(
+            estado=FichaEvidencia.Estado.APROBADA_VIGENTE,
+            revision__estado=RevisionInforme.Estado.PUBLICADA,
+        )
+        .select_related("revision__ejecucion__version__producto")
+        .order_by("revision__ejecucion__version__producto__nombre", "pk")
+    )
+    if producto is not None:
+        fichas = fichas.filter(revision__ejecucion__version__producto=producto)
+    return fichas
 
 
 def _current_version(producto):
@@ -91,6 +108,7 @@ def _render_draft(
     context = {
         "producto": producto,
         "version": version,
+        "fichas_aprobadas": _approved_fichas(request.user, producto),
         "editable": version.estado == Version.Estado.BORRADOR,
         "can_compare": Version.objects.for_user(request.user)
         .filter(producto=producto)
@@ -112,9 +130,24 @@ def _render_draft(
 
 @login_required
 def producto_list(request):
-    """The company's products only, each linking to its draft page."""
+    """The company's products only, with links to drafts and approved sheets."""
     productos = Producto.objects.for_user(request.user).order_by("nombre")
-    return render(request, "productos/producto_list.html", {"productos": productos})
+    fichas_por_producto = {}
+    for ficha in _approved_fichas(request.user):
+        producto_pk = ficha.revision.ejecucion.version.producto_id
+        fichas_por_producto.setdefault(producto_pk, []).append(ficha)
+    productos_con_fichas = [
+        (producto, fichas_por_producto.get(producto.pk, []))
+        for producto in productos
+    ]
+    return render(
+        request,
+        "productos/producto_list.html",
+        {
+            "productos": productos,
+            "productos_con_fichas": productos_con_fichas,
+        },
+    )
 
 
 @login_required

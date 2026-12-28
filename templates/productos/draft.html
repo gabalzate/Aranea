@@ -30,6 +30,9 @@
         {% if can_compare %}
           <a class="button button--ghost" href="{% url 'version_compare' producto.pk %}">Comparar versiones</a>
         {% endif %}
+        {% for ficha in fichas_aprobadas %}
+          <a class="button button--ghost" href="{% url 'ficha_evidencia_download' ficha.pk %}">Ver ficha de evidencia · Revisión #{{ ficha.revision_id }}</a>
+        {% endfor %}
       </p>
     </div>
   </header>

@@ -24,7 +24,13 @@
         <div class="readouts">
           <div>
             <div class="readout__label">Categoría</div>
-            <div class="readout__value">{{ user.empresa.categoria }}</div>
+            <div class="readout__value">
+              {% if categorias_productos %}
+                {{ categorias_productos|join:" · " }}
+              {% else %}
+                {{ user.empresa.categoria|default:"Sin categoría registrada" }}
+              {% endif %}
+            </div>
           </div>
         </div>
         <p class="actions"><a class="button" href="{% url 'producto_list' %}">Gestionar tus productos</a></p>
