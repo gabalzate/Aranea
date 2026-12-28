@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% load informes_labels %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// ATRIBUTOS Y DECLARACIONES</p>
+      <h1>{{ producto.nombre }}</h1>
+      <p class="lede">Versión {{ version.numero }} — {{ version.fecha }}</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Volver al expediente</a>
+      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
+    </div>
+  </header>
+
+  <section class="panel" id="solicitud-atributos">
+    <div class="section-heading">
+      <h2>Solicitud</h2>
+      <span class="section-index">// ESTADO</span>
+    </div>
+    {% if ejecucion %}
+      <p class="record-meta">Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+      <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
+    {% else %}
+      <p class="empty-state">Aún no se han solicitado atributos.</p>
+    {% endif %}
+    <form class="inline-actions" method="post" action="{% url 'atributos_solicitar' producto.pk %}">
+      {% csrf_token %}
+      {% if composicion_publicada %}
+        <button type="submit">Solicitar atributos</button>
+      {% else %}
+        <p class="empty-state">Esperando la estimación de composición</p>
+        <button type="submit" disabled>Solicitar atributos</button>
+      {% endif %}
+    </form>
+  </section>
+
+  <section id="atributos-candidatos">
+    <div class="section-heading">
+      <h2>Atributos candidatos publicados</h2>
+      <span class="section-index">// VÍA DE EVIDENCIA</span>
+    </div>
+    {% if revision_publicada %}
+      {% if candidatos %}
+        <div class="review-list">
+          {% for candidato in candidatos %}
+            <article class="review-card" data-atributo="{{ candidato.pk }}">
+              <div class="review-card__header">
+                <h3>{{ candidato.nombre }}</h3>
+                <span class="record-meta">VÍA · {{ candidato.get_via_evidencia_display|upper }}</span>
+              </div>
+              <dl class="dl-grid">
+                <dt>Vía de evidencia</dt>
+                <dd>{{ candidato.get_via_evidencia_display }}</dd>
+                <dt>Estado</dt>
+                <dd>{{ candidato.get_estado_display }}</dd>
+                <dt>Interés comercial</dt>
+                <dd>{{ candidato.interes_comercial }}</dd>
+                <dt>Plausibilidad</dt>
+                <dd>{{ candidato.plausibilidad }}</dd>
+                <dt>Requisitos</dt>
+                <dd>{{ candidato.requisitos }}</dd>
+                <dt>Soportes presentes</dt>
+                <dd>{{ candidato.soportes_presentes|default:"—" }}</dd>
+                <dt>Soportes pendientes</dt>
+                <dd>{{ candidato.soportes_pendientes|default:"—" }}</dd>
+                <dt>Costo de validación</dt>
+                <dd>{{ candidato.costo_validacion|default:"—" }}</dd>
+              </dl>
+            </article>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="empty-state">El informe publicado no contiene atributos candidatos.</p>
+      {% endif %}
+    {% else %}
+      <p class="empty-state">Los atributos estarán disponibles cuando DatosCol publique el informe.</p>
+    {% endif %}
+  </section>
+
+  <section id="declaraciones">
+    <div class="section-heading">
+      <h2>Declaraciones</h2>
+      <span class="section-index">// RUTA REGULATORIA</span>
+    </div>
+    {% if declaraciones %}
+      <div class="review-list">
+        {% for declaracion in declaraciones %}
+          <article class="review-card" data-declaracion="{{ declaracion.pk }}">
+            <div class="review-card__header">
+              <h3>{{ declaracion.texto }}</h3>
+              <span class="record-meta">CATEGORÍA · {{ declaracion.categoria }}</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Candidato</dt>
+              <dd>{{ declaracion.candidato.nombre }}</dd>
+              <dt>Norma</dt>
+              <dd>
+                {% if declaracion.norma %}
+                  {{ declaracion.norma.norma }}, {{ declaracion.norma.articulo }}
+                {% else %}
+                  Sin norma vinculada
+                {% endif %}
+              </dd>
+              <dt>Vía regulatoria</dt>
+              <dd>{{ declaracion.via_regulatoria }}</dd>
+              <dt>Soportes</dt>
+              <dd>{{ declaracion.soportes|default:"—" }}</dd>
+              <dt>Pendientes</dt>
+              <dd>{{ declaracion.pendientes|default:"—" }}</dd>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No hay declaraciones publicadas para esta versión.</p>
+    {% endif %}
+  </section>
+
+  <section id="hipotesis-abiertas">
+    <div class="section-heading">
+      <h2>Hipótesis abiertas</h2>
+      <span class="section-index">// PREGUNTAS DEL PRODUCTO</span>
+    </div>
+    {% if hipotesis %}
+      <div class="review-list">
+        {% for pregunta in hipotesis %}
+          <article class="review-card" data-hipotesis="{{ pregunta.pk }}">
+            <div class="review-card__header">
+              <h3>{{ pregunta.enunciado }}</h3>
+              <span class="record-meta">{{ pregunta.get_estado_display|upper }}</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Evidencia de cierre</dt>
+              <dd>{{ pregunta.evidencia_cierre|default:"—" }}</dd>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No hay hipótesis abiertas para esta versión.</p>
+    {% endif %}
+  </section>
+{% endblock %}

@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// DECISIONES · INVERSIÓN POR HIPÓTESIS</p>
+      <h1>{{ producto.nombre }}</h1>
+      <p class="lede">Versión {{ version.numero }} — {{ version.fecha }}</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Volver al expediente</a>
+      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
+    </div>
+  </header>
+
+  <section class="panel" id="registro-decision">
+    <div class="section-heading">
+      <h2>Registrar decisión</h2>
+      <span class="section-index">// REGLA DE RANGO</span>
+    </div>
+    {% if hay_opciones %}
+      {% if not hay_laboratorios %}
+        <p class="empty-state">Aún no hay laboratorios registrados. DatosCol debe registrar un laboratorio antes de poder solicitar un ensayo.</p>
+      {% endif %}
+      <form class="form-panel decision-form" method="post" action="{% url 'decisiones_producto' producto.pk %}">
+        {% csrf_token %}
+        <p>
+          <label for="id_sujeto">Candidato u opción</label>
+          <select name="sujeto" id="id_sujeto">
+            <option value="">Selecciona un candidato o una opción</option>
+            {% for sujeto in sujetos %}
+              <option value="{{ sujeto.value }}"{% if valores.sujeto == sujeto.value %} selected{% endif %}>{{ sujeto.label }}</option>
+            {% endfor %}
+          </select>
+        </p>
+        <p>
+          <label for="id_tipo">Tipo de decisión</label>
+          <select name="tipo" id="id_tipo" required>
+            {% for value, label in tipos %}
+              <option value="{{ value }}"{% if valores.tipo == value %} selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+          </select>
+        </p>
+        <p>
+          <label for="id_regla_rango">Regla de rango</label>
+          <textarea name="regla_rango" id="id_regla_rango" required placeholder="Ej.: Cribar si la plausibilidad es alta y el costo es razonable.">{{ valores.regla_rango|default:"" }}</textarea>
+        </p>
+        <p>
+          <label for="id_resultado">Resultado</label>
+          <textarea name="resultado" id="id_resultado" placeholder="Resultado esperado o nota de la decisión (opcional).">{{ valores.resultado|default:"" }}</textarea>
+        </p>
+        {% if hay_laboratorios %}
+          <p>
+            <label for="id_laboratorio">Laboratorio (para ensayo)</label>
+            <select name="laboratorio" id="id_laboratorio">
+              <option value="">Selecciona un laboratorio</option>
+              {% for laboratorio in laboratorios %}
+                <option value="{{ laboratorio.pk }}"{% if valores.laboratorio == laboratorio.pk|stringformat:"s" %} selected{% endif %}>{{ laboratorio.nombre }}</option>
+              {% endfor %}
+            </select>
+            <span class="helptext">Solo se requiere cuando el tipo de decisión es «Ensayo».</span>
+          </p>
+        {% endif %}
+        <div class="actions">
+          <button type="submit">Registrar decisión</button>
+        </div>
+      </form>
+    {% else %}
+      <p class="empty-state">Todavía no hay opciones que decidir</p>
+      <button type="button" disabled>Registrar decisión</button>
+    {% endif %}
+  </section>
+
+  <section id="decisiones-registradas">
+    <div class="section-heading">
+      <h2>Decisiones registradas</h2>
+      <span class="section-index">// HISTORIAL</span>
+    </div>
+    {% if decisiones %}
+      <div class="review-list">
+        {% for decision in decisiones %}
+          <article class="review-card" data-decision="{{ decision.pk }}">
+            <div class="review-card__header">
+              <h3>{{ decision.get_tipo_display }} · Versión {{ decision.version.numero }}</h3>
+              <span class="record-meta">{{ decision.fecha|date:"d/m/Y H:i" }}</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Tipo</dt>
+              <dd>{{ decision.get_tipo_display }}</dd>
+              <dt>Regla de rango</dt>
+              <dd>{{ decision.regla_rango }}</dd>
+              <dt>Resultado</dt>
+              <dd>{{ decision.resultado|default:"—" }}</dd>
+              {% if decision.atributo_candidato %}
+                <dt>Atributo candidato</dt>
+                <dd>{{ decision.atributo_candidato.nombre }}</dd>
+              {% endif %}
+              {% if decision.opcion_mejora %}
+                <dt>Opción de mejora</dt>
+                <dd>{{ decision.opcion_mejora.descripcion }}</dd>
+              {% endif %}
+              {% if decision.solicitud_cribado %}
+                <dt>Solicitud de cribado</dt>
+                <dd>
+                  <a href="{% url 'decisiones_solicitud_cribado' producto.pk decision.solicitud_cribado.pk %}">
+                    {{ decision.solicitud_cribado.package_id }}
+                  </a>
+                  — {{ decision.solicitud_cribado.get_estado_display }}
+                </dd>
+              {% endif %}
+              {% if decision.muestra %}
+                <dt>Muestra de laboratorio</dt>
+                <dd>
+                  <a href="{% url 'validacion_muestra_detail' decision.muestra.pk %}">
+                    {{ decision.muestra.lote }}
+                  </a>
+                  — {{ decision.muestra.laboratorio.nombre }} ({{ decision.muestra.get_estado_display }})
+                </dd>
+              {% endif %}
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">Aún no hay decisiones registradas para este producto.</p>
+    {% endif %}
+  </section>
+{% endblock %}

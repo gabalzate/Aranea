@@ -12,6 +12,8 @@ urlpatterns = [
     path("accounts/", include("cuentas.urls")),
     path("productos/", include("productos.urls")),
     path("composicion/", include("composicion.urls")),
+    path("atributos/", include("atributos.urls")),
+    path("decisiones/", include("decisiones.urls")),
     path("informes/", include("informes.urls")),
     path("ontologia/", include("ontologia.urls")),
     path("evidencia/", include("evidencia.urls")),

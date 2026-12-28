@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// CRIBADO · SOLICITUD</p>
+      <h1>{{ producto.nombre }}</h1>
+      <p class="lede">Solicitud iniciada desde Decisiones para la versión {{ solicitud.version.numero }}.</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'decisiones_producto' producto.pk %}">Volver a decisiones</a>
+    </div>
+  </header>
+
+  <section class="panel">
+    <div class="section-heading">
+      <h2>Solicitud de cribado</h2>
+      <span class="section-index">// ESTADO</span>
+    </div>
+    <dl class="dl-grid">
+      <dt>Identificador del paquete</dt>
+      <dd>{{ solicitud.package_id }}</dd>
+      <dt>Candidato</dt>
+      <dd>{{ solicitud.candidato }}</dd>
+      <dt>Versión</dt>
+      <dd>Versión {{ solicitud.version.numero }}</dd>
+      <dt>Estado</dt>
+      <dd>{{ solicitud.get_estado_display }}</dd>
+      <dt>Fecha</dt>
+      <dd>{{ solicitud.fecha|date:"d/m/Y H:i" }}</dd>
+    </dl>
+    <p class="record-meta">DatosCol gestiona la solicitud desde la Mesa de cribado.</p>
+  </section>
+{% endblock %}
