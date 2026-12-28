@@ -7,7 +7,9 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
 from .governance import (
@@ -101,6 +103,107 @@ def taller(request):
             "jerarquia": _hierarchy_rows(version) if version else (),
         },
     )
+
+
+def _grafo_records(request):
+    """Return active concepts and their visible relations for graph requests."""
+    tipo = request.GET.get("tipo", "").strip()
+    busqueda = request.GET.get("q", "").strip()
+    conceptos = Concepto.objects.filter(estado=Concepto.Estado.ACTIVO)
+    if tipo:
+        conceptos = conceptos.filter(tipo=tipo)
+    if busqueda:
+        conceptos = conceptos.filter(
+            Q(nombre__icontains=busqueda)
+            | Q(nombre_canonico_en__icontains=busqueda)
+            | Q(sinonimos__termino__icontains=busqueda)
+        )
+    conceptos = list(conceptos.order_by("nombre", "pk").distinct())
+    concepto_ids = {concepto.pk for concepto in conceptos}
+    relaciones = list(
+        Relacion.objects.filter(
+            concepto_origen_id__in=concepto_ids,
+            concepto_destino_id__in=concepto_ids,
+        )
+        .select_related("concepto_origen", "concepto_destino")
+        .order_by("pk")
+    )
+    return conceptos, relaciones, tipo, busqueda
+
+
+def _grafo_payload(conceptos, relaciones):
+    """Serialize graph records using Cytoscape's element data contract."""
+    return {
+        "nodes": [
+            {
+                "data": {
+                    "id": str(concepto.pk),
+                    "label": concepto.nombre,
+                    "tipo": concepto.tipo,
+                    "url": reverse("ontologia_concepto", args=(concepto.pk,)),
+                }
+            }
+            for concepto in conceptos
+        ],
+        "edges": [
+            {
+                "data": {
+                    "id": str(relacion.pk),
+                    "source": str(relacion.concepto_origen_id),
+                    "target": str(relacion.concepto_destino_id),
+                    "label": relacion.tipo,
+                }
+            }
+            for relacion in relaciones
+        ],
+    }
+
+
+@superuser_required
+@require_GET
+def grafo(request):
+    """Explore active ontology concepts without exposing editing gestures."""
+    conceptos, relaciones, tipo, busqueda = _grafo_records(request)
+    adyacencia = {
+        concepto.pk: {"concepto": concepto, "relaciones": []}
+        for concepto in conceptos
+    }
+    for relacion in relaciones:
+        adyacencia[relacion.concepto_origen_id]["relaciones"].append(
+            {
+                "relacion": relacion,
+                "otro": relacion.concepto_destino,
+                "saliente": True,
+            }
+        )
+        adyacencia[relacion.concepto_destino_id]["relaciones"].append(
+            {
+                "relacion": relacion,
+                "otro": relacion.concepto_origen,
+                "saliente": False,
+            }
+        )
+    return render(
+        request,
+        "ontologia/grafo.html",
+        {
+            "adyacencia": adyacencia.values(),
+            "tipos": Concepto.objects.filter(estado=Concepto.Estado.ACTIVO)
+            .order_by("tipo")
+            .values_list("tipo", flat=True)
+            .distinct(),
+            "tipo": tipo,
+            "busqueda": busqueda,
+        },
+    )
+
+
+@superuser_required
+@require_GET
+def grafo_datos(request):
+    """Return the shared Level-2 graph, independent of client tenants."""
+    conceptos, relaciones, _, _ = _grafo_records(request)
+    return JsonResponse(_grafo_payload(conceptos, relaciones))
 
 
 @superuser_required

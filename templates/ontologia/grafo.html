@@ -1,0 +1,166 @@
+{% extends "ontologia/base.html" %}
+{% load static %}
+{% block taller_content %}
+  <section class="page-header">
+    <div class="page-header__copy">
+      <h2>Grafo de conceptos</h2>
+      <p class="lede">Explora los conceptos activos y sus relaciones. Selecciona un nodo para consultar su ficha; las ediciones se realizan desde los formularios del Taller.</p>
+    </div>
+  </section>
+
+  <form id="grafo-filtros" class="grafo-filtros" method="get" action="{% url 'ontologia_grafo' %}">
+    <label class="grafo-busqueda" for="grafo-q">Buscar por nombre o sinónimo
+      <input id="grafo-q" name="q" type="search" value="{{ busqueda }}" placeholder="Ej. quercetina">
+    </label>
+    <label for="grafo-tipo">Tipo de concepto
+      <select id="grafo-tipo" name="tipo">
+        <option value="">Todos los tipos</option>
+        {% for opcion in tipos %}
+          <option value="{{ opcion }}"{% if opcion == tipo %} selected{% endif %}>{{ opcion }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <div class="actions">
+      <button type="submit">Aplicar filtros</button>
+      {% if busqueda or tipo %}<a class="button button--ghost" href="{% url 'ontologia_grafo' %}">Limpiar filtros</a>{% endif %}
+    </div>
+  </form>
+
+  <p id="grafo-estado" class="grafo-estado" role="status">Cargando la vista gráfica. La lista accesible permanece disponible.</p>
+  <p id="grafo-instrucciones" class="help-text">Usa los controles para filtrar. Los nodos no se pueden arrastrar ni editar.</p>
+
+  <div class="grafo-explorador">
+    <div id="grafo-lienzo" class="grafo-lienzo" data-endpoint="{% url 'ontologia_grafo_datos' %}" aria-describedby="grafo-estado grafo-instrucciones" aria-hidden="true" hidden></div>
+    <aside id="grafo-detalle" class="grafo-detalle panel" aria-labelledby="grafo-detalle-nombre" hidden>
+      <span class="kicker">Concepto seleccionado</span>
+      <h3 id="grafo-detalle-nombre"></h3>
+      <p id="grafo-detalle-tipo" class="meta"></p>
+      <a id="grafo-detalle-enlace" class="button" href="{% url 'ontologia_taller' %}">Abrir ficha completa</a>
+    </aside>
+  </div>
+
+  <details id="grafo-fallback" class="grafo-fallback" open>
+    <summary>Lista accesible de conceptos y relaciones</summary>
+    <ul class="grafo-fallback__lista">
+      {% for fila in adyacencia %}
+        <li>
+          <h3><a href="{% url 'ontologia_concepto' fila.concepto.pk %}">{{ fila.concepto.nombre }}</a></h3>
+          <p class="meta">Tipo: {{ fila.concepto.tipo }}</p>
+          <ul class="grafo-fallback__relaciones">
+            {% for item in fila.relaciones %}
+              <li>
+                {% if item.saliente %}
+                  {{ fila.concepto.nombre }} → <a href="{% url 'ontologia_concepto' item.otro.pk %}">{{ item.otro.nombre }}</a>
+                {% else %}
+                  <a href="{% url 'ontologia_concepto' item.otro.pk %}">{{ item.otro.nombre }}</a> → {{ fila.concepto.nombre }}
+                {% endif %}
+                ({{ item.relacion.tipo }})
+              </li>
+            {% empty %}
+              <li>Sin relaciones con los conceptos mostrados.</li>
+            {% endfor %}
+          </ul>
+        </li>
+      {% empty %}
+        <li>No hay conceptos activos que coincidan con los filtros.</li>
+      {% endfor %}
+    </ul>
+  </details>
+
+  <script src="{% static 'vendor/cytoscape.min.js' %}"></script>
+  <script>
+    (() => {
+      const canvas = document.getElementById("grafo-lienzo");
+      const fallback = document.getElementById("grafo-fallback");
+      const status = document.getElementById("grafo-estado");
+      const filters = document.getElementById("grafo-filtros");
+      const detail = document.getElementById("grafo-detalle");
+
+      if (!window.cytoscape || !window.fetch) {
+        status.textContent = "La vista gráfica no está disponible. Usa la lista accesible de conceptos y relaciones.";
+        return;
+      }
+
+      const params = new URLSearchParams();
+      const query = filters.elements.q.value.trim();
+      const type = filters.elements.tipo.value;
+      if (query) params.set("q", query);
+      if (type) params.set("tipo", type);
+      const suffix = params.toString();
+      const endpoint = canvas.dataset.endpoint + (suffix ? `?${suffix}` : "");
+
+      fetch(endpoint, {headers: {"Accept": "application/json"}})
+        .then((response) => {
+          if (!response.ok) throw new Error(`HTTP ${response.status}`);
+          return response.json();
+        })
+        .then((payload) => {
+          const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+          const layout = {name: "cose", animate: !reducedMotion, fit: true, padding: 36};
+          const cy = window.cytoscape({
+            container: canvas,
+            elements: payload.nodes.concat(payload.edges),
+            layout,
+            autoungrabify: true,
+            style: [
+              {
+                selector: "node",
+                style: {
+                  "background-color": "#2fe6a0",
+                  "border-color": "#8ff5c9",
+                  "border-width": 1,
+                  "color": "#f4f4f2",
+                  "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif",
+                  "font-size": 12,
+                  "label": "data(label)",
+                  "text-background-color": "#121216",
+                  "text-background-opacity": 0.9,
+                  "text-background-padding": 4,
+                  "text-valign": "bottom",
+                  "text-margin-y": 8
+                }
+              },
+              {
+                selector: "node:selected",
+                style: {"background-color": "#f4f4f2", "border-width": 3}
+              },
+              {
+                selector: "edge",
+                style: {
+                  "arrow-scale": 1.2,
+                  "color": "#8ff5c9",
+                  "curve-style": "bezier",
+                  "font-size": 10,
+                  "label": "data(label)",
+                  "line-color": "#46464f",
+                  "target-arrow-color": "#2fe6a0",
+                  "target-arrow-shape": "triangle",
+                  "text-background-color": "#121216",
+                  "text-background-opacity": 0.9,
+                  "text-background-padding": 3,
+                  "width": 1.5
+                }
+              }
+            ]
+          });
+
+          cy.on("tap", "node", (event) => {
+            const node = event.target;
+            document.getElementById("grafo-detalle-nombre").textContent = node.data("label");
+            document.getElementById("grafo-detalle-tipo").textContent = `Tipo: ${node.data("tipo")}`;
+            document.getElementById("grafo-detalle-enlace").href = node.data("url");
+            detail.hidden = false;
+          });
+
+          canvas.hidden = false;
+          fallback.open = false;
+          status.textContent = `${payload.nodes.length} conceptos y ${payload.edges.length} relaciones. Selecciona un nodo para ver su ficha.`;
+        })
+        .catch(() => {
+          canvas.hidden = true;
+          fallback.open = true;
+          status.textContent = "No se pudo cargar el grafo. Usa la lista accesible de conceptos y relaciones.";
+        });
+    })();
+  </script>
+{% endblock %}
