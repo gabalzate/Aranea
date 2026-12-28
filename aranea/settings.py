@@ -160,7 +160,13 @@ DATABASES = {
     }
 }
 
+# Procrastinate stores jobs in PostgreSQL and discovers each app's tasks.py.
+# Research tasks are synchronous and blocking, so workers run one job at a time.
+PROCRASTINATE_DATABASE_ALIAS = "default"
+PROCRASTINATE_WORKER_DEFAULTS = {"concurrency": 1}
+
 INSTALLED_APPS = [
+    "procrastinate.contrib.django",
     # cuentas comes first so its custom `createsuperuser` shadows the one
     # from django.contrib.auth (earlier apps win command-name clashes).
     "cuentas.apps.CuentasConfig",

@@ -11,10 +11,13 @@ yet. The Compose stack contains exactly four application services:
 - **caddy**: the only public service; it terminates TLS for the application and
   Metabase and adds security headers.
 
-There is deliberately **no asynchronous worker service**. Current research is
-run interactively through management commands such as `diagnosticar`,
-`componer`, `mejorar`, `atributos`, and `decidir`. Procrastinate is a future
-architecture item, not an installed or configured component.
+HTTP diagnosis requests now enqueue Procrastinate research in PostgreSQL and
+return immediately. The supplied `compose.yaml` still defines only the four
+services above: it does **not** yet define a worker service. A production
+deployment must run and supervise the worker as a separate process, as described
+in section 6 and [the worker guide](../docs/worker.md). The management commands
+`diagnosticar`, `componer`, `mejorar`, `atributos`, and `decidir` remain
+synchronous operator tools.
 
 ## 1. Prepare Hetzner and DNS
 
@@ -110,8 +113,8 @@ to `db:5432`; the web service receives no bootstrap-superuser credentials.
 
 ### Research settings
 
-These variables are used by the existing research package and management
-commands, not by a queue worker:
+These variables are used by the research package, both from the queue worker
+and from synchronous management commands:
 
 | Variable | Required | Purpose |
 | --- | --- | --- |
@@ -178,7 +181,8 @@ docker compose config --quiet
 docker compose up -d db
 docker compose ps db
 
-# Build the image and apply migrations explicitly, outside request serving.
+# Build the image and apply Django and Procrastinate schema migrations
+# explicitly, outside request serving.
 docker compose run --rm web python manage.py migrate
 
 # Start web, Metabase, and Caddy (and db if it is not already running).
@@ -258,16 +262,30 @@ docker compose exec web python manage.py decidir PRODUCT_ID --empresa COMPANY
 ```
 
 Their runtime is not limited by Gunicorn's 120-second timeout. Monitor their
-output and resource usage; the current deployment does not schedule or retry
-them automatically.
+output and resource usage. These commands intentionally remain synchronous;
+owner-initiated HTTP diagnoses use the asynchronous worker instead.
 
-### Pending asynchronous worker
+### Asynchronous worker
 
-A future Procrastinate implementation will require an application dependency,
-its PostgreSQL schema/migrations, task-enqueuing application changes, and then
-a separate Compose worker service with explicit concurrency and retry policy.
-Until that work exists, adding a worker container would only create a process
-with no tasks to consume. This artifact set intentionally leaves it out.
+The normal `migrate` command applies Procrastinate's packaged Django migrations.
+Run it before starting workers for a new release. See
+[docs/worker.md](../docs/worker.md) for task names, status behavior, locking,
+and the explicit failed-diagnosis resume command.
+
+For a manual foreground worker using the existing Compose image and environment:
+
+```sh
+docker compose run --rm web python manage.py procrastinate worker --queues research --concurrency 1
+```
+
+For production, add a separately supervised **worker** service using the same
+application image and Django/research environment as **web**, with that command
+and a dependency on a healthy **db**. It needs no published port. Start one
+process per intended worker and keep concurrency at `1` until blocking research
+calls and resource use have been measured. The worker is not included in the
+current `compose.yaml`, so `docker compose up -d` alone does not process queued
+research; this service definition must be supplied and reviewed by the
+deployment before relying on asynchronous analysis.
 
 ## 7. Pre-go-live checks and known application boundary
 

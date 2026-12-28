@@ -15,6 +15,7 @@ from productos.models import Version
 from .forms import AssertionEditForm, ReturnRevisionForm, ReviewLayerForm
 from .models import Aseveracion, EdicionAseveracion, EjecucionAnalisis, RevisionInforme
 from .pipeline import solicitar_diagnostico
+from .tasks import enqueue_diagnosis
 
 
 def superuser_required(view):
@@ -31,6 +32,7 @@ def superuser_required(view):
 
 @login_required
 @require_POST
+@transaction.atomic
 def request_diagnosis(request, pk):
     """Queue one idempotent diagnosis without running research inline."""
     version = get_object_or_404(Version.objects.for_user(request.user), pk=pk)
@@ -39,6 +41,7 @@ def request_diagnosis(request, pk):
     except ValueError:
         messages.error(request, "Esta versión no admite una solicitud de análisis.")
         return redirect("version_detail", pk=version.producto_id)
+    enqueue_diagnosis(ejecucion)
     return redirect("ejecucion_detail", pk=ejecucion.pk)
 
 
