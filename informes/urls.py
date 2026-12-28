@@ -37,6 +37,11 @@ urlpatterns = [
         name="review_publish",
     ),
     path(
+        "revisiones/<int:pk>/aseveraciones/<int:assertion_pk>/capas/",
+        views.review_layers,
+        name="review_layers",
+    ),
+    path(
         "revisiones/<int:pk>/aseveraciones/<int:assertion_pk>/capa/",
         views.review_layer,
         name="review_layer",

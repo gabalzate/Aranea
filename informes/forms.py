@@ -16,6 +16,27 @@ class ReviewLayerForm(forms.Form):
     estado = forms.ChoiceField(choices=Aseveracion.Revision.choices)
 
 
+class ReviewLayersForm(forms.Form):
+    revision_bibliografica = forms.ChoiceField(
+        choices=Aseveracion.Revision.choices,
+        error_messages={
+            "invalid_choice": "Selecciona un estado de revisión válido.",
+        },
+    )
+    revision_estructural = forms.ChoiceField(
+        choices=Aseveracion.Revision.choices,
+        error_messages={
+            "invalid_choice": "Selecciona un estado de revisión válido.",
+        },
+    )
+    revision_mecanistica = forms.ChoiceField(
+        choices=Aseveracion.Revision.choices,
+        error_messages={
+            "invalid_choice": "Selecciona un estado de revisión válido.",
+        },
+    )
+
+
 class AssertionEditForm(forms.Form):
     texto = forms.CharField(widget=forms.Textarea)
     motivo = forms.CharField(widget=forms.Textarea)

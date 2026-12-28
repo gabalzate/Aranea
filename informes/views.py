@@ -6,14 +6,21 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.template import RequestContext, Template
 from django.utils import timezone
 from django.views.decorators.http import require_GET, require_POST
 
 from evidencia.models import FichaEvidencia
 from productos.models import Version
 
-from .forms import AssertionEditForm, ReturnRevisionForm, ReviewLayerForm
+from .forms import (
+    AssertionEditForm,
+    ReturnRevisionForm,
+    ReviewLayerForm,
+    ReviewLayersForm,
+)
 from .models import Aseveracion, EdicionAseveracion, EjecucionAnalisis, RevisionInforme
 from .pipeline import solicitar_diagnostico
 from .tasks import enqueue_diagnosis
@@ -163,6 +170,102 @@ def review_start(request, pk):
         return _invalid_transition(request, revision)
     messages.success(request, "Revisión iniciada.")
     return _revision_detail_redirect(revision)
+
+
+_REVIEW_LAYERS_TEMPLATE = Template(
+    """{% load informes_labels %}
+<div class="review-layer" id="review-layers-{{ aseveracion.pk }}">
+  <form class="review-layer__batch" method="post"
+        action="{% url 'review_layers' revision.pk aseveracion.pk %}"
+        hx-post="{% url 'review_layers' revision.pk aseveracion.pk %}"
+        hx-target="#review-layers-{{ aseveracion.pk }}"
+        hx-swap="outerHTML">
+    {% csrf_token %}
+    <div class="review-layer__fields">
+      <label>Revisión bibliográfica
+        <select name="revision_bibliografica">
+          {% for value, label in estados_capa %}
+            <option value="{{ value }}"{% if value == aseveracion.revision_bibliografica %} selected{% endif %}>{{ value|informe_label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Revisión estructural
+        <select name="revision_estructural">
+          {% for value, label in estados_capa %}
+            <option value="{{ value }}"{% if value == aseveracion.revision_estructural %} selected{% endif %}>{{ value|informe_label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>Revisión mecanística
+        <select name="revision_mecanistica">
+          {% for value, label in estados_capa %}
+            <option value="{{ value }}"{% if value == aseveracion.revision_mecanistica %} selected{% endif %}>{{ value|informe_label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+    </div>
+    <div class="review-layer__actions">
+      <button type="submit">Guardar</button>
+    </div>
+    {% if saved %}<p class="review-layer__feedback" role="status">Capas de revisión actualizadas.</p>{% endif %}
+    {% if error %}<p class="errorlist nonfield" role="alert">{{ error }}</p>{% endif %}
+  </form>
+</div>
+"""
+)
+
+
+def _render_review_layers(
+    request, revision, aseveracion, *, saved=False, error=""
+):
+    return HttpResponse(
+        _REVIEW_LAYERS_TEMPLATE.render(
+            RequestContext(
+                request,
+                {
+                    "revision": revision,
+                    "aseveracion": aseveracion,
+                    "estados_capa": Aseveracion.Revision.choices,
+                    "saved": saved,
+                    "error": error,
+                },
+            )
+        )
+    )
+
+
+@superuser_required
+@require_POST
+@transaction.atomic
+def review_layers(request, pk, assertion_pk):
+    revision = _locked_revision(pk)
+    aseveracion = _revision_assertion(revision, assertion_pk)
+    if revision.estado != RevisionInforme.Estado.EN_REVISION:
+        return _render_review_layers(
+            request,
+            revision,
+            aseveracion,
+            error="La revisión debe estar en revisión para modificarla.",
+        )
+    form = ReviewLayersForm(request.POST)
+    if not form.is_valid():
+        return _render_review_layers(
+            request,
+            revision,
+            aseveracion,
+            error="Selecciona un estado de revisión válido.",
+        )
+    fields = (
+        "revision_bibliografica",
+        "revision_estructural",
+        "revision_mecanistica",
+    )
+    for field_name in fields:
+        setattr(aseveracion, field_name, form.cleaned_data[field_name])
+    aseveracion.save(update_fields=list(fields))
+    return _render_review_layers(
+        request, revision, aseveracion, saved=True
+    )
 
 
 @superuser_required
