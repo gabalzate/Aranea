@@ -10,3 +10,6 @@ __pycache__/
 
 # Collected static files
 staticfiles/
+
+# Design handoff transient files
+design/**/.handoffs.json.*.tmp
