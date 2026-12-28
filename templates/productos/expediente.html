@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% load informes_labels %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// EXPEDIENTE · {{ producto.nombre }}</p>
+      <h1>{{ producto.nombre }}</h1>
+      <p class="lede">Categoría: {{ producto.categoria }} — Objetivo comercial: {{ producto.objetivo }}</p>
+      <p class="record-meta">Versión {{ version.numero }} del {{ version.fecha }}</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
+    </div>
+  </header>
+
+  <div class="review-list" aria-label="Secciones del expediente">
+    {% for seccion in secciones %}
+      <article class="review-card" data-seccion="{{ seccion.clave }}"{% if seccion.bloqueada %} aria-disabled="true"{% endif %}>
+        <div class="review-card__header">
+          <h2>{{ seccion.nombre }}</h2>
+          {% if seccion.bloqueada %}
+            <span class="record-meta">BLOQUEADA</span>
+          {% else %}
+            <span class="status-label">{{ seccion.estado_label|upper }}</span>
+          {% endif %}
+        </div>
+        <p class="record-meta">{{ seccion.descripcion }}</p>
+        {% if seccion.ejecucion %}
+          <p class="record-meta">Estado de la solicitud: {{ seccion.ejecucion.estado|informe_label }}</p>
+        {% endif %}
+        {% if seccion.mensaje %}
+          <p class="empty-state">{{ seccion.mensaje }}</p>
+        {% endif %}
+        {% if seccion.nota %}
+          <p class="record-meta">{{ seccion.nota }}</p>
+        {% endif %}
+        {% if seccion.url %}
+          <p class="actions">
+            <a class="button button--ghost" href="{{ seccion.url }}">{{ seccion.accion }}</a>
+          </p>
+        {% endif %}
+      </article>
+    {% endfor %}
+  </div>
+{% endblock %}

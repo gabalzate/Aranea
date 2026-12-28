@@ -26,6 +26,7 @@
         <p><strong>Versión congelada para análisis</strong>. Solo lectura.</p>
       {% endif %}
       <p class="actions draft-actions">
+        <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Expediente</a>
         <a class="button button--ghost" href="{% url 'producto_edit' producto.pk %}">Editar producto</a>
         {% if can_compare %}
           <a class="button button--ghost" href="{% url 'version_compare' producto.pk %}">Comparar versiones</a>

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% load l10n informes_labels %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// MEJORAS · OPCIONES DE PROCESO Y FORMULACIÓN</p>
+      <h1>{{ producto.nombre }}</h1>
+      <p class="lede">Versión {{ version.numero }} — {{ version.fecha }}</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Volver al expediente</a>
+      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
+    </div>
+  </header>
+
+  <section class="panel" id="solicitud-mejoras">
+    <div class="section-heading">
+      <h2>Solicitud</h2>
+      <span class="section-index">// ESTADO</span>
+    </div>
+    {% if ejecucion %}
+      <p class="record-meta">Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+      <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
+    {% else %}
+      <p class="empty-state">Aún no se han solicitado mejoras.</p>
+    {% endif %}
+    <form class="inline-actions" method="post" action="{% url 'mejoras_solicitar' producto.pk %}">
+      {% csrf_token %}
+      {% if diagnostico_publicado %}
+        <button type="submit">Solicitar mejoras</button>
+      {% else %}
+        <p class="empty-state">Esperando el diagnóstico</p>
+        <button type="submit" disabled>Solicitar mejoras</button>
+      {% endif %}
+    </form>
+  </section>
+
+  <section id="opciones-mejora">
+    <div class="section-heading">
+      <h2>Mejoras publicadas</h2>
+      <span class="section-index">// ORDENADAS POR RELEVANCIA</span>
+    </div>
+    {% if opciones %}
+      <div class="review-list">
+        {% for opcion in opciones %}
+          <article class="review-card">
+            <div class="review-card__header">
+              <h3>{{ forloop.counter }}. {{ opcion.descripcion }}</h3>
+              <span class="record-meta">RELEVANCIA · {{ opcion.relevancia|unlocalize }}</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Beneficio esperado</dt>
+              <dd>{{ opcion.beneficio_esperado }}</dd>
+              <dt>Riesgo</dt>
+              <dd>{{ opcion.riesgo }}</dd>
+              <dt>Cómo se comprobaría</dt>
+              <dd>{{ opcion.como_comprobaria }}</dd>
+              <dt>Estado</dt>
+              <dd>{{ opcion.get_estado_display }}</dd>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">Las mejoras estarán disponibles cuando DatosCol publique el informe.</p>
+    {% endif %}
+  </section>
+{% endblock %}

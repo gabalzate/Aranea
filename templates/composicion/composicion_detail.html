@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% load l10n informes_labels %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// COMPOSICIÓN · INVENTARIO ESTIMADO</p>
+      <h1>{{ producto.nombre }}</h1>
+      <p class="lede">Versión {{ version.numero }} — {{ version.fecha }}</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Volver al expediente</a>
+      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
+    </div>
+  </header>
+
+  <section class="panel" id="solicitud-composicion">
+    <div class="section-heading">
+      <h2>Solicitud</h2>
+      <span class="section-index">// ESTADO</span>
+    </div>
+    {% if ejecucion %}
+      <p class="record-meta">Estado: <strong>{{ ejecucion.estado|informe_label }}</strong></p>
+      <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
+    {% else %}
+      <p class="empty-state">Aún no se ha solicitado la composición.</p>
+    {% endif %}
+    <form class="inline-actions" method="post" action="{% url 'composicion_solicitar' producto.pk %}">
+      {% csrf_token %}
+      {% if tiene_cantidades %}
+        <button type="submit">Solicitar composición</button>
+      {% else %}
+        <p class="empty-state">Añade las cantidades de los ingredientes</p>
+        <button type="submit" disabled>Solicitar composición</button>
+      {% endif %}
+    </form>
+  </section>
+
+  <section class="panel" id="resultados-composicion">
+    <div class="section-heading">
+      <h2>Composición publicada</h2>
+      <span class="section-index">// RESULTADOS</span>
+    </div>
+    {% if revision_publicada %}
+      {% if resultados %}
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Compuesto</th>
+                <th>Cantidad</th>
+                <th>Unidad</th>
+                <th>Procedencia</th>
+                <th>Certeza</th>
+                <th>Supuestos</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for resultado in resultados %}
+                <tr>
+                  <td>{% if resultado.compuesto %}{{ resultado.compuesto.nombre }}{% else %}{{ resultado.compuesto_nombre }}{% endif %}</td>
+                  <td>{% if resultado.cantidad_estimada is not None %}{{ resultado.cantidad_estimada|unlocalize }}{% else %}—{% endif %}</td>
+                  <td>{{ resultado.unidad|default:"—" }}</td>
+                  <td>{{ resultado.get_procedencia_display }}</td>
+                  <td>{{ resultado.certeza_label }}</td>
+                  <td>{{ resultado.supuestos|default:"—"|linebreaksbr }}</td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="empty-state">El informe publicado no contiene resultados de composición.</p>
+      {% endif %}
+    {% else %}
+      <p class="empty-state">Los resultados de composición estarán disponibles cuando DatosCol publique el informe.</p>
+    {% endif %}
+  </section>
+{% endblock %}

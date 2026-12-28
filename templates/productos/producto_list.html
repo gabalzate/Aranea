@@ -16,6 +16,9 @@
           <div>
             <a class="entity-row__name" href="{% url 'version_detail' producto.pk %}">{{ producto.nombre }}</a>
             <p class="entity-row__meta">CATEGORÍA · {{ producto.categoria }}</p>
+            <div class="inline-actions record-list__actions">
+              <a class="button button--ghost button--small" href="{% url 'producto_expediente' producto.pk %}">Expediente</a>
+            </div>
           </div>
           <div>
             {% if fichas_aprobadas %}

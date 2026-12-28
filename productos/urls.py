@@ -13,6 +13,11 @@ urlpatterns = [
     path("", views.producto_list, name="producto_list"),
     path("new/", views.producto_create, name="producto_create"),
     path("<int:pk>/", views.version_detail, name="version_detail"),
+    path(
+        "<int:pk>/expediente/",
+        views.producto_expediente,
+        name="producto_expediente",
+    ),
     path("<int:pk>/comparar/", views.version_compare, name="version_compare"),
     path("<int:pk>/edit/", views.producto_edit, name="producto_edit"),
     path(

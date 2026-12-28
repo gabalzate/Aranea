@@ -22,10 +22,14 @@ from django.db import transaction
 from django.db.models import Count, Max
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from atributos.models import AtributoCandidato
+from composicion.models import OpcionMejora
+from decisiones.models import Decision
 from evidencia.models import FichaEvidencia
-from informes.models import RevisionInforme
+from informes.models import EjecucionAnalisis, RevisionInforme
 from productos.forms import (
     IngredienteForm,
     OperacionForm,
@@ -204,6 +208,311 @@ def version_detail(request, pk):
     """The draft version page of a product: formula and process."""
     producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
     return _render_draft(request, producto)
+
+
+def _published_revision_for(user, version, tipo):
+    """Latest published revision of one analysis type for the version."""
+    return (
+        RevisionInforme.objects.for_user(user)
+        .filter(
+            ejecucion__version=version,
+            ejecucion__tipo=tipo,
+            estado=RevisionInforme.Estado.PUBLICADA,
+        )
+        .select_related("ejecucion")
+        .order_by("-fecha_decision", "-pk")
+        .first()
+    )
+
+
+def _latest_execution_for(user, version, tipo):
+    """Latest execution of one analysis type for the version."""
+    return (
+        EjecucionAnalisis.objects.for_user(user)
+        .filter(version=version, tipo=tipo)
+        .order_by("-fecha", "-pk")
+        .first()
+    )
+
+
+@login_required
+def producto_expediente(request, pk):
+    """Owner product hub with each section's unlock state (spec 3.1)."""
+    producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
+    version = _current_version(producto)
+    has_ingredients = version.ingredientes.exists()
+    has_steps = version.operaciones.exists()
+    has_quantities = version.ingredientes.filter(cantidad__isnull=False).exists()
+
+    diagnostico_revision = _published_revision_for(
+        request.user, version, EjecucionAnalisis.Tipo.DIAGNOSTICO
+    )
+    composicion_revision = _published_revision_for(
+        request.user, version, EjecucionAnalisis.Tipo.COMPOSICION
+    )
+    diagnostico_ejecucion = _latest_execution_for(
+        request.user, version, EjecucionAnalisis.Tipo.DIAGNOSTICO
+    )
+    composicion_ejecucion = _latest_execution_for(
+        request.user, version, EjecucionAnalisis.Tipo.COMPOSICION
+    )
+    mejoras_ejecucion = _latest_execution_for(
+        request.user, version, EjecucionAnalisis.Tipo.MEJORAS
+    )
+    aprobada = _approved_fichas(request.user, producto).first()
+    puede_comparar = (
+        Version.objects.for_user(request.user).filter(producto=producto).count()
+        >= 2
+    )
+    has_options = (
+        OpcionMejora.objects.for_user(request.user)
+        .filter(version=version)
+        .exists()
+        or AtributoCandidato.objects.for_user(request.user)
+        .filter(version=version)
+        .exists()
+    )
+    has_assay = (
+        Decision.objects.for_user(request.user)
+        .filter(version=version, tipo=Decision.Tipo.ENSAYO)
+        .exists()
+    )
+    has_attribute_decision = (
+        Decision.objects.for_user(request.user)
+        .filter(version=version, atributo_candidato__isnull=False)
+        .exists()
+    )
+
+    def seccion(clave, nombre, descripcion, **extra):
+        values = {
+            "clave": clave,
+            "nombre": nombre,
+            "descripcion": descripcion,
+            "bloqueada": False,
+            "mensaje": "",
+            "nota": "",
+            "url": None,
+            "accion": "",
+            "estado_label": "Disponible",
+            "ejecucion": None,
+        }
+        values.update(extra)
+        return values
+
+    # Diagnóstico: requestable with ingredients and steps, readable when published.
+    if diagnostico_revision is not None:
+        diagnostico = seccion(
+            "diagnostico",
+            "Diagnóstico",
+            "Mapa de producción y comparación internacional por operación.",
+            url=reverse(
+                "ejecucion_detail", args=[diagnostico_revision.ejecucion_id]
+            ),
+            accion="Ver diagnóstico",
+            estado_label="Publicado",
+            ejecucion=diagnostico_revision.ejecucion,
+        )
+    elif not (has_ingredients and has_steps):
+        diagnostico = seccion(
+            "diagnostico",
+            "Diagnóstico",
+            "Mapa de producción y comparación internacional por operación.",
+            bloqueada=True,
+            mensaje="Completa tus ingredientes y tu proceso",
+            estado_label="Bloqueada",
+        )
+    else:
+        diagnostico = seccion(
+            "diagnostico",
+            "Diagnóstico",
+            "Mapa de producción y comparación internacional por operación.",
+            url=(
+                reverse("ejecucion_detail", args=[diagnostico_ejecucion.pk])
+                if diagnostico_ejecucion is not None
+                else reverse("version_detail", args=[producto.pk])
+            ),
+            accion=(
+                "Ver estado del análisis"
+                if diagnostico_ejecucion is not None
+                else "Solicitar análisis"
+            ),
+            estado_label=(
+                "Solicitado" if diagnostico_ejecucion is not None else "Disponible"
+            ),
+            ejecucion=diagnostico_ejecucion,
+        )
+
+    # Composición: requestable with ingredient quantities, readable when published.
+    if composicion_revision is not None:
+        composicion = seccion(
+            "composicion",
+            "Composición",
+            "Inventario estimado del producto terminado, cada cifra con su procedencia.",
+            url=reverse("composicion_producto", args=[producto.pk]),
+            accion="Ver composición",
+            estado_label="Publicado",
+            ejecucion=composicion_ejecucion,
+        )
+    elif not has_quantities:
+        composicion = seccion(
+            "composicion",
+            "Composición",
+            "Inventario estimado del producto terminado, cada cifra con su procedencia.",
+            bloqueada=True,
+            mensaje="Añade las cantidades de los ingredientes",
+            estado_label="Bloqueada",
+            ejecucion=composicion_ejecucion,
+        )
+    else:
+        composicion = seccion(
+            "composicion",
+            "Composición",
+            "Inventario estimado del producto terminado, cada cifra con su procedencia.",
+            url=reverse("composicion_producto", args=[producto.pk]),
+            accion="Ver composición",
+            estado_label=(
+                "Solicitado" if composicion_ejecucion is not None else "Disponible"
+            ),
+            ejecucion=composicion_ejecucion,
+        )
+
+    # Mejoras: unlocked when the diagnosis is published.
+    if diagnostico_revision is not None:
+        mejoras = seccion(
+            "mejoras",
+            "Mejoras",
+            "Opciones de proceso y formulación ordenadas por pertinencia.",
+            url=reverse("mejoras_producto", args=[producto.pk]),
+            accion="Ver mejoras",
+            estado_label=(
+                "Solicitado" if mejoras_ejecucion is not None else "Disponible"
+            ),
+            ejecucion=mejoras_ejecucion,
+        )
+    else:
+        mejoras = seccion(
+            "mejoras",
+            "Mejoras",
+            "Opciones de proceso y formulación ordenadas por pertinencia.",
+            bloqueada=True,
+            mensaje="Esperando el diagnóstico",
+            estado_label="Bloqueada",
+        )
+
+    # Atributos: unlocked when composition is published.
+    if composicion_revision is not None:
+        atributos = seccion(
+            "atributos",
+            "Atributos",
+            "Candidatos, su evidencia directa y los estudios que aún requiere cada uno.",
+            nota="Sección disponible próximamente.",
+        )
+    else:
+        atributos = seccion(
+            "atributos",
+            "Atributos",
+            "Candidatos, su evidencia directa y los estudios que aún requiere cada uno.",
+            bloqueada=True,
+            mensaje="Esperando la estimación de composición",
+            estado_label="Bloqueada",
+        )
+
+    # Decisiones: unlocked with at least one improvement or candidate attribute.
+    if has_options:
+        decisiones = seccion(
+            "decisiones",
+            "Decisiones",
+            "Decisión de inversión por hipótesis, con la regla de rango.",
+            nota="Sección disponible próximamente.",
+        )
+    else:
+        decisiones = seccion(
+            "decisiones",
+            "Decisiones",
+            "Decisión de inversión por hipótesis, con la regla de rango.",
+            bloqueada=True,
+            mensaje="Todavía no hay opciones que decidir",
+            estado_label="Bloqueada",
+        )
+
+    # Validación: unlocked when a decision requests a laboratory assay.
+    if has_assay:
+        validacion = seccion(
+            "validacion",
+            "Validación",
+            "Laboratorio elegido, muestras, lotes e informe recibido.",
+            url=reverse("validacion_muestras"),
+            accion="Ver validación",
+        )
+    else:
+        validacion = seccion(
+            "validacion",
+            "Validación",
+            "Laboratorio elegido, muestras, lotes e informe recibido.",
+            bloqueada=True,
+            mensaje="No se ha decidido ningún ensayo",
+            estado_label="Bloqueada",
+        )
+
+    # Ficha: unlocked with an attribute decision and an approved sheet.
+    if not has_attribute_decision:
+        ficha = seccion(
+            "ficha",
+            "Ficha de evidencia",
+            "PDF con tu marca para conversar con el distribuidor.",
+            bloqueada=True,
+            mensaje="Falta decidir sobre un atributo",
+            estado_label="Bloqueada",
+        )
+    elif aprobada is None:
+        ficha = seccion(
+            "ficha",
+            "Ficha de evidencia",
+            "PDF con tu marca para conversar con el distribuidor.",
+            bloqueada=True,
+            mensaje="Ficha en revisión",
+            estado_label="Bloqueada",
+        )
+    else:
+        ficha = seccion(
+            "ficha",
+            "Ficha de evidencia",
+            "PDF con tu marca para conversar con el distribuidor.",
+            url=reverse("ficha_evidencia_download", args=[aprobada.pk]),
+            accion="Ver ficha de evidencia",
+            estado_label="Aprobada",
+        )
+
+    # Versiones: always available; comparison needs two versions.
+    versiones = seccion(
+        "versiones",
+        "Versiones",
+        "Registra un cambio de receta o proceso y compara versiones.",
+        url=reverse("version_compare", args=[producto.pk]),
+        accion="Comparar versiones",
+        nota=(
+            "" if puede_comparar else "Registra un cambio para poder comparar"
+        ),
+    )
+
+    return render(
+        request,
+        "productos/expediente.html",
+        {
+            "producto": producto,
+            "version": version,
+            "secciones": [
+                diagnostico,
+                composicion,
+                mejoras,
+                atributos,
+                decisiones,
+                validacion,
+                ficha,
+                versiones,
+            ],
+        },
+    )
 
 
 def _compare_ingredients(version_a, version_b):
