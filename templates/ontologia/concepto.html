@@ -1,78 +1,118 @@
 {% extends "ontologia/base.html" %}
 {% block taller_content %}
-  <h2>Ficha de concepto: {{ concepto.nombre }}</h2>
-  <dl>
-    <dt>Definición</dt><dd>{{ definicion|linebreaksbr }}</dd>
-    <dt>Tipo</dt><dd>{{ concepto.tipo }}</dd>
-    <dt>Estado del concepto</dt><dd>{{ concepto.get_estado_display }}</dd>
-    <dt>Estado de certificación</dt>
-    <dd>Versión {{ concepto.version.numero }} — {{ concepto.version.get_estado_display }}</dd>
-    <dt>Padre</dt>
-    <dd>
-      {% if concepto.padre %}
-        <a href="{% url 'ontologia_concepto' concepto.padre.pk %}">{{ concepto.padre.nombre }}</a>
-      {% else %}Sin padre{% endif %}
-    </dd>
-    <dt>Sinónimo canónico en inglés</dt>
-    <dd>{{ concepto.nombre_canonico_en|default:"Sin sinónimo canónico registrado" }}</dd>
-    <dt>ChEBI</dt><dd>{{ concepto.chebi_id|default:"No registrado" }}</dd>
-    <dt>FoodOn</dt><dd>{{ concepto.foodon_id|default:"No registrado" }}</dd>
-    <dt>PO2</dt><dd>{{ concepto.po2_id|default:"No registrado" }}</dd>
-    <dt>UniProt</dt><dd>{{ concepto.uniprot_id|default:"No registrado" }}</dd>
-    <dt>PDB</dt><dd>{{ concepto.pdb_id|default:"No registrado" }}</dd>
-  </dl>
-
-  <section>
-    <h3>Sinónimos</h3>
-    <ul>
-      {% for sinonimo in concepto.sinonimos.all %}
-        <li>{{ sinonimo.termino }} ({{ sinonimo.idioma }})</li>
-      {% empty %}
-        <li>No hay sinónimos adicionales.</li>
-      {% endfor %}
-    </ul>
+  <section class="page-header concepto-header">
+    <div class="page-header__copy">
+      <span class="kicker">Ficha de concepto</span>
+      <h2>{{ concepto.nombre }}</h2>
+      <p class="lede">Definición, vocabulario y relaciones registradas en la ontología.</p>
+    </div>
   </section>
 
-  <section>
-    <h3>Hijos</h3>
-    <ul>
-      {% for hijo in hijos %}
-        <li><a href="{% url 'ontologia_concepto' hijo.pk %}">{{ hijo.nombre }}</a></li>
-      {% empty %}
-        <li>No hay conceptos hijos en esta versión.</li>
-      {% endfor %}
-    </ul>
+  <section class="panel concepto-ficha" aria-labelledby="concepto-identidad">
+    <div class="section-heading">
+      <h3 id="concepto-identidad">Definición e identidad</h3>
+      <span class="section-index">{{ concepto.tipo }}</span>
+    </div>
+    <dl class="dl-grid concepto-ficha__grid">
+      <dt>Definición</dt>
+      <dd class="concepto-definicion">{{ definicion|linebreaksbr }}</dd>
+      <dt>Tipo</dt><dd>{{ concepto.tipo }}</dd>
+      <dt>Estado del concepto</dt>
+      <dd><span class="status-label">{{ concepto.get_estado_display }}</span></dd>
+      <dt>Estado de certificación</dt>
+      <dd>Versión {{ concepto.version.numero }} — {{ concepto.version.get_estado_display }}</dd>
+      <dt>Padre</dt>
+      <dd>
+        {% if concepto.padre %}
+          <a href="{% url 'ontologia_concepto' concepto.padre.pk %}">{{ concepto.padre.nombre }}</a>
+        {% else %}Sin padre{% endif %}
+      </dd>
+      <dt>Sinónimo canónico en inglés</dt>
+      <dd>{{ concepto.nombre_canonico_en|default:"Sin sinónimo canónico registrado" }}</dd>
+    </dl>
+
+    <section class="concepto-identificadores" aria-labelledby="concepto-ids">
+      <h4 id="concepto-ids">Identificadores externos</h4>
+      <dl class="dl-grid concepto-identificadores__grid">
+        <dt>ChEBI</dt><dd>{{ concepto.chebi_id|default:"No registrado" }}</dd>
+        <dt>FoodOn</dt><dd>{{ concepto.foodon_id|default:"No registrado" }}</dd>
+        <dt>PO2</dt><dd>{{ concepto.po2_id|default:"No registrado" }}</dd>
+        <dt>UniProt</dt><dd>{{ concepto.uniprot_id|default:"No registrado" }}</dd>
+        <dt>PDB</dt><dd>{{ concepto.pdb_id|default:"No registrado" }}</dd>
+      </dl>
+    </section>
   </section>
 
-  <section>
-    <h3>Relaciones</h3>
-    <ul>
+  <div class="concepto-secciones">
+    <section class="panel concepto-panel" aria-labelledby="concepto-sinonimos">
+      <div class="section-heading">
+        <h3 id="concepto-sinonimos">Sinónimos</h3>
+      </div>
+      <ul class="record-list">
+        {% for sinonimo in concepto.sinonimos.all %}
+          <li>{{ sinonimo.termino }} <span class="meta">({{ sinonimo.idioma }})</span></li>
+        {% empty %}
+          <li class="concepto-vacio">No hay sinónimos adicionales.</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    <section class="panel concepto-panel" aria-labelledby="concepto-hijos">
+      <div class="section-heading">
+        <h3 id="concepto-hijos">Jerarquía: conceptos hijos</h3>
+      </div>
+      <ul class="record-list">
+        {% for hijo in hijos %}
+          <li><a class="entity-row__name" href="{% url 'ontologia_concepto' hijo.pk %}">{{ hijo.nombre }}</a></li>
+        {% empty %}
+          <li class="concepto-vacio">No hay conceptos hijos en esta versión.</li>
+        {% endfor %}
+      </ul>
+    </section>
+  </div>
+
+  <section class="panel concepto-relaciones-panel" aria-labelledby="concepto-relaciones-titulo">
+    <div class="section-heading">
+      <h3 id="concepto-relaciones-titulo">Relaciones dirigidas</h3>
+      <span class="section-index">Origen → destino</span>
+    </div>
+    <ul class="record-list concepto-relaciones">
       {% for relacion in concepto.relaciones_origen.all %}
-        <li>{{ concepto.nombre }} → {{ relacion.concepto_destino.nombre }} ({{ relacion.tipo }})</li>
+        <li>
+          <span>{{ concepto.nombre }} → <a href="{% url 'ontologia_concepto' relacion.concepto_destino.pk %}">{{ relacion.concepto_destino.nombre }}</a></span>
+          <span class="meta concepto-relacion__tipo">{{ relacion.tipo }}</span>
+        </li>
       {% endfor %}
       {% for relacion in concepto.relaciones_destino.all %}
-        <li>{{ relacion.concepto_origen.nombre }} → {{ concepto.nombre }} ({{ relacion.tipo }})</li>
+        <li>
+          <span><a href="{% url 'ontologia_concepto' relacion.concepto_origen.pk %}">{{ relacion.concepto_origen.nombre }}</a> → {{ concepto.nombre }}</span>
+          <span class="meta concepto-relacion__tipo">{{ relacion.tipo }}</span>
+        </li>
       {% empty %}
-        {% if not concepto.relaciones_origen.all %}<li>No hay relaciones registradas.</li>{% endif %}
+        {% if not concepto.relaciones_origen.all %}<li class="concepto-vacio">No hay relaciones registradas.</li>{% endif %}
       {% endfor %}
     </ul>
   </section>
 
-  <section>
-    <h3>Historia de cambios</h3>
+  <section class="panel concepto-historia" aria-labelledby="concepto-historia-titulo">
+    <div class="section-heading">
+      <h3 id="concepto-historia-titulo">Historia de cambios</h3>
+    </div>
     {% for historico in historia %}
-      <article>
+      <article class="concepto-historia__item">
         <h4>Versión {{ historico.version.numero }} — {{ historico.version.get_estado_display }}</h4>
-        <p>{{ historico.nombre }} — {{ historico.get_estado_display }}</p>
+        <p class="meta">{{ historico.nombre }} — {{ historico.get_estado_display }}</p>
         <p>{{ historico.version.cambios|linebreaksbr }}</p>
       </article>
+    {% empty %}
+      <p class="concepto-vacio">No hay cambios históricos registrados.</p>
     {% endfor %}
   </section>
 
   {% if concepto.estado != "retirado" %}
-    <form method="post" action="{% url 'ontologia_concepto_retirar' concepto.pk %}">
+    <form class="actions concepto-retirar" method="post" action="{% url 'ontologia_concepto_retirar' concepto.pk %}">
       {% csrf_token %}
-      <button type="submit">Retirar concepto</button>
+      <button class="button--danger" type="submit">Retirar concepto</button>
     </form>
   {% endif %}
 {% endblock %}

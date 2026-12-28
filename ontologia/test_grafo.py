@@ -162,6 +162,21 @@ class GrafoOntologiaTests(TestCase):
         self.assertContains(response, 'type="search"')
         self.assertContains(response, 'name="tipo"')
 
+    def test_graph_is_directed_hierarchical_and_styles_nodes_by_type(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("ontologia_grafo"))
+        content = response.content.decode()
+
+        self.assertIn('name: "breadthfirst"', content)
+        self.assertIn("directed: true", content)
+        self.assertIn('"target-arrow-shape": "triangle"', content)
+        self.assertIn('"label": "data(label)"', content)
+        self.assertIn('"background-color": "data(color)"', content)
+        self.assertIn("typeColors", content)
+        self.assertIn("prefers-reduced-motion: reduce", content)
+        self.assertContains(response, 'id="grafo-fallback"')
+
     def test_taller_navigation_links_to_graph(self):
         self.client.force_login(self.superuser)
 

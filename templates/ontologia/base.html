@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% block content %}
   <h1>Taller de ontología</h1>
-  <nav aria-label="Secciones del taller de ontología">
-    <a href="{% url 'ontologia_taller' %}">Jerarquía</a>
-    <a href="{% url 'ontologia_grafo' %}">Grafo</a>
-    <a href="{% url 'ontologia_propuestas' %}">Propuestas</a>
-    <a href="{% url 'ontologia_contradicciones' %}">Contradicciones</a>
-    <a href="{% url 'ontologia_versiones' %}">Versiones</a>
-    <a href="{% url 'ontologia_preguntas' %}">Preguntas de competencia</a>
-  </nav>
+  {% with current=request.resolver_match.url_name %}
+    <nav class="taller-nav" aria-label="Secciones del taller de ontología">
+      <a class="taller-nav__link{% if current == 'ontologia_taller' or current == 'ontologia_concepto' %} taller-nav__link--active{% endif %}" href="{% url 'ontologia_taller' %}"{% if current == 'ontologia_taller' or current == 'ontologia_concepto' %} aria-current="page"{% endif %}>Jerarquía</a>
+      <a class="taller-nav__link{% if current == 'ontologia_grafo' %} taller-nav__link--active{% endif %}" href="{% url 'ontologia_grafo' %}"{% if current == 'ontologia_grafo' %} aria-current="page"{% endif %}>Grafo</a>
+      <a class="taller-nav__link{% if current == 'ontologia_propuestas' %} taller-nav__link--active{% endif %}" href="{% url 'ontologia_propuestas' %}"{% if current == 'ontologia_propuestas' %} aria-current="page"{% endif %}>Propuestas</a>
+      <a class="taller-nav__link{% if current == 'ontologia_contradicciones' %} taller-nav__link--active{% endif %}" href="{% url 'ontologia_contradicciones' %}"{% if current == 'ontologia_contradicciones' %} aria-current="page"{% endif %}>Contradicciones</a>
+      <a class="taller-nav__link{% if current == 'ontologia_versiones' %} taller-nav__link--active{% endif %}" href="{% url 'ontologia_versiones' %}"{% if current == 'ontologia_versiones' %} aria-current="page"{% endif %}>Versiones</a>
+      <a class="taller-nav__link{% if current == 'ontologia_preguntas' %} taller-nav__link--active{% endif %}" href="{% url 'ontologia_preguntas' %}"{% if current == 'ontologia_preguntas' %} aria-current="page"{% endif %}>Preguntas de competencia</a>
+    </nav>
+  {% endwith %}
   {% block taller_content %}{% endblock %}
 {% endblock %}

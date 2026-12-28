@@ -27,7 +27,7 @@
   </form>
 
   <p id="grafo-estado" class="grafo-estado" role="status">Cargando la vista gráfica. La lista accesible permanece disponible.</p>
-  <p id="grafo-instrucciones" class="help-text">Usa los controles para filtrar. Los nodos no se pueden arrastrar ni editar.</p>
+  <p id="grafo-instrucciones" class="help-text">Las flechas muestran el origen y el destino de cada relación; el color distingue el tipo de concepto. Usa los controles para filtrar. Los nodos no se pueden arrastrar ni editar.</p>
 
   <div class="grafo-explorador">
     <div id="grafo-lienzo" class="grafo-lienzo" data-endpoint="{% url 'ontologia_grafo_datos' %}" aria-describedby="grafo-estado grafo-instrucciones" aria-hidden="true" hidden></div>
@@ -96,7 +96,28 @@
         })
         .then((payload) => {
           const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-          const layout = {name: "cose", animate: !reducedMotion, fit: true, padding: 36};
+          const typePalette = ["#2fe6a0", "#73c9ff", "#e6c66f", "#d6a6ff", "#ff9e8a", "#8ff5c9"];
+          const conceptTypes = [...new Set(payload.nodes.map((node) => node.data.tipo))].sort();
+          const typeColors = new Map(
+            conceptTypes.map((conceptType, index) => [
+              conceptType,
+              typePalette[index % typePalette.length]
+            ])
+          );
+          payload.nodes.forEach((node) => {
+            node.data.color = typeColors.get(node.data.tipo);
+          });
+          const layout = {
+            name: "breadthfirst",
+            directed: true,
+            animate: !reducedMotion,
+            animationDuration: reducedMotion ? 0 : 350,
+            fit: true,
+            padding: 36,
+            spacingFactor: 1.35,
+            avoidOverlap: true
+          };
+          canvas.hidden = false;
           const cy = window.cytoscape({
             container: canvas,
             elements: payload.nodes.concat(payload.edges),
@@ -106,8 +127,8 @@
               {
                 selector: "node",
                 style: {
-                  "background-color": "#2fe6a0",
-                  "border-color": "#8ff5c9",
+                  "background-color": "data(color)",
+                  "border-color": "data(color)",
                   "border-width": 1,
                   "color": "#f4f4f2",
                   "font-family": "Helvetica Neue, Helvetica, Arial, sans-serif",
@@ -152,7 +173,6 @@
             detail.hidden = false;
           });
 
-          canvas.hidden = false;
           fallback.open = false;
           status.textContent = `${payload.nodes.length} conceptos y ${payload.edges.length} relaciones. Selecciona un nodo para ver su ficha.`;
         })

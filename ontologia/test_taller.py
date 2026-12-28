@@ -145,6 +145,18 @@ class TallerOntologiaTests(TestCase):
         self.assertContains(response, "Quercetina")
         self.assertContains(response, reverse("ontologia_concepto", args=(padre.pk,)))
 
+    def test_taller_navigation_uses_cards_and_marks_current_section(self):
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("ontologia_taller"))
+
+        self.assertContains(response, 'class="taller-nav"')
+        self.assertContains(response, 'class="taller-nav__link"', count=5)
+        self.assertContains(
+            response, 'class="taller-nav__link taller-nav__link--active"', count=1
+        )
+        self.assertContains(response, 'aria-current="page">Jerarquía</a>')
+
     def test_concept_detail_shows_definition_synonyms_relations_and_history(self):
         anterior = self.version(1, "retirada", "Primera certificación histórica")
         self.concepto(anterior, nombre_canonico_en="Baking")
@@ -183,6 +195,16 @@ class TallerOntologiaTests(TestCase):
         self.assertContains(response, "CHEBI:12345")
         self.assertContains(response, "Primera certificación histórica")
         self.assertContains(response, "Candidata")
+        self.assertContains(response, 'class="panel concepto-ficha"')
+        self.assertContains(response, 'class="dl-grid concepto-ficha__grid"')
+        self.assertContains(response, 'class="concepto-identificadores"')
+        self.assertContains(response, 'class="panel concepto-panel"', count=2)
+        self.assertContains(response, 'class="record-list concepto-relaciones"')
+        self.assertContains(
+            response,
+            reverse("ontologia_concepto_retirar", args=(concepto.pk,)),
+        )
+        self.assertContains(response, 'class="button--danger"')
 
     def test_proposals_queue_shows_appearance_counts_and_nearest_concepts(self):
         Propuesta.objects.create(
