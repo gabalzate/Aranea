@@ -1,0 +1,189 @@
+{% extends "base.html" %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// ASESOR DE PROCESOS INVIMA</p>
+      <h1>Asesor INVIMA</h1>
+      <p class="lede">{{ producto.nombre }} — Categoría: {{ producto.categoria }}. {{ ruta.descripcion }}</p>
+      <p class="record-meta">Orientación para preparar el trámite ante el INVIMA.</p>
+    </div>
+    <div class="actions">
+      <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Volver al expediente</a>
+      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
+    </div>
+  </header>
+
+  <p class="status-note"><strong>ORIENTACIÓN:</strong> {{ orientacion }}.</p>
+
+  <section class="panel" id="ruta-tramite">
+    <div class="section-heading">
+      <h2>Ruta del trámite</h2>
+      <span class="section-index">// {{ ruta.via|upper }}</span>
+    </div>
+    <dl class="dl-grid">
+      <dt>Categoría</dt>
+      <dd>{{ ruta.categoria }}</dd>
+      <dt>Vía orientativa</dt>
+      <dd>{{ ruta.via }}</dd>
+      <dt>Nivel de riesgo</dt>
+      <dd>{{ ruta.nivel_riesgo }}</dd>
+      <dt>Descripción</dt>
+      <dd>{{ ruta.descripcion }}</dd>
+      <dt>Nota</dt>
+      <dd>{{ ruta.nota }}</dd>
+      {% if ruta.normas_base %}
+        <dt>Respaldo del acervo</dt>
+        <dd>{{ ruta.normas_base|join:", " }}</dd>
+      {% endif %}
+    </dl>
+    <div class="review-list">
+      {% for paso in ruta.pasos %}
+        <article class="review-card" data-etapa="{{ paso.numero }}">
+          <div class="review-card__header">
+            <h3>{{ paso.nombre }}</h3>
+            <span class="record-meta">ETAPA {{ paso.numero }}</span>
+          </div>
+          <p class="record-meta">{{ paso.descripcion }}</p>
+          <ul class="record-list">
+            {% for documento in paso.documentos %}
+              <li>{{ documento }}</li>
+            {% endfor %}
+          </ul>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section id="requisitos-aplicables">
+    <div class="section-heading">
+      <h2>Requisitos aplicables</h2>
+      <span class="section-index">// ACERVO CON FUENTE VERIFICADA</span>
+    </div>
+    {% if requisitos_aplicables %}
+      <div class="review-list">
+        {% for requisito in requisitos_aplicables %}
+          <article class="review-card" data-norma="{{ requisito.norma }}">
+            <div class="review-card__header">
+              <h3>{{ requisito.norma }} — {{ requisito.articulo }}</h3>
+              <span class="status-label">APLICABLE</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Condición</dt>
+              <dd>{{ requisito.condicion }}</dd>
+              <dt>Umbral</dt>
+              <dd>{{ requisito.umbral|default:"—" }}</dd>
+              <dt>Tarifa</dt>
+              <dd>{{ requisito.tarifa|default:"—" }}</dd>
+              <dt>Fuente</dt>
+              <dd>{{ requisito.fuente }}</dd>
+              <dt>Vigencia</dt>
+              <dd>{{ requisito.vigencia }}</dd>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No hay requisitos del acervo con fuente verificada para este producto.</p>
+    {% endif %}
+  </section>
+
+  <section id="requisitos-pendientes">
+    <div class="section-heading">
+      <h2>Requisitos pendientes de verificación</h2>
+      <span class="section-index">// NO APLICABLES AÚN</span>
+    </div>
+    {% if requisitos_pendientes %}
+      <div class="review-list">
+        {% for requisito in requisitos_pendientes %}
+          <article class="review-card" data-norma-pendiente="{{ requisito.norma }}">
+            <div class="review-card__header">
+              <h3>{{ requisito.norma }} — {{ requisito.articulo }}</h3>
+              <span class="record-meta">PENDIENTE</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Condición</dt>
+              <dd>{{ requisito.condicion }}</dd>
+              <dt>Umbral</dt>
+              <dd>{{ requisito.umbral|default:"—" }}</dd>
+              <dt>Tarifa</dt>
+              <dd>{{ requisito.tarifa|default:"—" }}</dd>
+              <dt>Motivo</dt>
+              <dd>{{ requisito.motivo }}</dd>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">No hay normas pendientes de fuente verificada.</p>
+    {% endif %}
+  </section>
+
+  <section id="pendientes-candidato">
+    <div class="section-heading">
+      <h2>Pendientes por candidato</h2>
+      <span class="section-index">// QUÉ FALTA Y QUÉ PASO LO DESTRABA</span>
+    </div>
+    {% if pendientes %}
+      <div class="review-list">
+        {% for item in pendientes %}
+          <article class="review-card" data-candidato="{{ item.candidato_id }}">
+            <div class="review-card__header">
+              <h3>{{ item.nombre }}</h3>
+              <span class="record-meta">VÍA · {{ item.via_evidencia|upper }}</span>
+            </div>
+            <dl class="dl-grid">
+              <dt>Estado</dt>
+              <dd>{{ item.estado }}</dd>
+              <dt>Soportes pendientes</dt>
+              <dd>{{ item.soportes_pendientes }}</dd>
+              <dt>Paso que lo destraba</dt>
+              <dd>{{ item.paso_que_destraba }}</dd>
+            </dl>
+            {% if item.declaraciones %}
+              <div class="evidence-details">
+                <h4>Declaraciones</h4>
+                <div class="review-list">
+                  {% for declaracion in item.declaraciones %}
+                    <article class="review-card">
+                      <div class="review-card__header">
+                        <h3>{{ declaracion.texto }}</h3>
+                        <span class="record-meta">{{ declaracion.categoria|upper }}</span>
+                      </div>
+                      <dl class="dl-grid">
+                        <dt>Norma</dt>
+                        <dd>
+                          {% if declaracion.norma %}
+                            {{ declaracion.norma }}, {{ declaracion.articulo }}
+                          {% else %}
+                            Sin norma vinculada
+                          {% endif %}
+                        </dd>
+                        <dt>Vía regulatoria</dt>
+                        <dd>{{ declaracion.via_regulatoria|default:"—" }}</dd>
+                        <dt>Pendientes</dt>
+                        <dd>{{ declaracion.pendientes }}</dd>
+                        <dt>Paso que lo destraba</dt>
+                        <dd>{{ declaracion.paso_que_destraba }}</dd>
+                      </dl>
+                    </article>
+                  {% endfor %}
+                </div>
+              </div>
+            {% endif %}
+          </article>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="empty-state">Todavía no hay atributos o declaraciones del producto para evaluar.</p>
+    {% endif %}
+  </section>
+
+  <section class="panel" id="remision-aliados">
+    <div class="section-heading">
+      <h2>{{ remision.titulo }}</h2>
+      <span class="section-index">// FIRMA REGULATORIA</span>
+    </div>
+    <p>{{ remision.mensaje }}</p>
+    <p class="record-meta">El expediente de {{ producto.nombre }} queda listo para la revisión formal.</p>
+  </section>
+{% endblock %}

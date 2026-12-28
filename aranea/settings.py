@@ -178,6 +178,7 @@ INSTALLED_APPS = [
     "cribado.apps.CribadoConfig",
     "evidencia.apps.EvidenciaConfig",
     "validacion.apps.ValidacionConfig",
+    "regulatorio.apps.RegulatorioConfig",
     "telemetria.apps.TelemetriaConfig",
     "ontologia.apps.OntologiaConfig",
     "django.contrib.admin",

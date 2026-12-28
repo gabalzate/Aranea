@@ -485,6 +485,17 @@ def producto_expediente(request, pk):
             estado_label="Aprobada",
         )
 
+    # Asesor INVIMA: always available while the product exists; orientation only.
+    asesor_invima = seccion(
+        "asesor_invima",
+        "Asesor INVIMA",
+        "Ruta del trámite, requisitos con fuente y pendientes por candidato. "
+        "Orientación, no asesoría legal.",
+        url=reverse("asesor_invima", args=[producto.pk]),
+        accion="Abrir asesor INVIMA",
+        estado_label="Orientación",
+    )
+
     # Versiones: always available; comparison needs two versions.
     versiones = seccion(
         "versiones",
@@ -511,6 +522,7 @@ def producto_expediente(request, pk):
                 decisiones,
                 validacion,
                 ficha,
+                asesor_invima,
                 versiones,
             ],
         },

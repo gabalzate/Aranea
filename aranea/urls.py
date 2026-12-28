@@ -18,6 +18,7 @@ urlpatterns = [
     path("ontologia/", include("ontologia.urls")),
     path("evidencia/", include("evidencia.urls")),
     path("validacion/", include("validacion.urls")),
+    path("regulatorio/", include("regulatorio.urls")),
     path("cribado/", include("cribado.urls")),
     path("", views.home, name="home"),
 ]
