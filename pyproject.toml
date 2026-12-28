@@ -9,6 +9,7 @@ dependencies = [
     "psycopg[binary]>=3.2",
     "pydantic>=2.14.4",
     "pydantic-ai>=2.84.0",
+    "rdflib>=7.6.0",
     "weasyprint>=70.0",
 ]
 

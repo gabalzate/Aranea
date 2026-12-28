@@ -7,11 +7,12 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_GET, require_POST
 
+from .export import build_ontology_export
 from .governance import (
     ErrorCertificacion,
     certificar_version,
@@ -103,6 +104,33 @@ def taller(request):
             "jerarquia": _hierarchy_rows(version) if version else (),
         },
     )
+
+
+@superuser_required
+@require_GET
+def descargar_ontologia(request, formato):
+    """Download the active ontology as Turtle or RDF/XML."""
+    formats = {
+        "turtle": ("turtle", "text/turtle", "ttl"),
+        "xml": ("xml", "application/rdf+xml", "rdf"),
+    }
+    if formato not in formats:
+        raise Http404("El formato de exportación no existe.")
+    try:
+        result = build_ontology_export()
+    except VersionOntologia.DoesNotExist as error:
+        raise Http404("No hay una versión activa de la ontología.") from error
+
+    output_format, content_type, extension = formats[formato]
+    response = HttpResponse(
+        result.graph.serialize(format=output_format),
+        content_type=content_type,
+    )
+    response["Content-Disposition"] = (
+        f'attachment; filename="aranea-ontologia-v{result.version.numero}.'
+        f'{extension}"'
+    )
+    return response
 
 
 def _grafo_records(request):

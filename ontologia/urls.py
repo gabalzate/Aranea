@@ -6,6 +6,11 @@ from . import views
 
 urlpatterns = [
     path("", views.taller, name="ontologia_taller"),
+    path(
+        "exportar/<str:formato>/",
+        views.descargar_ontologia,
+        name="ontologia_exportar",
+    ),
     path("grafo/", views.grafo, name="ontologia_grafo"),
     path("grafo/datos.json", views.grafo_datos, name="ontologia_grafo_datos"),
     path("conceptos/<int:pk>/", views.concepto_detail, name="ontologia_concepto"),
