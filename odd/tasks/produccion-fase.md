@@ -21,10 +21,11 @@ and ontology-version traceability on every report.
 
 | ID | Spec | Route | Commit |
 | --- | --- | --- | --- |
-| T1 | S3 | Writer: ontology_version FK on EjecucionAnalisis (and revision), set at run time, shown in report/ficha; migration + tests | pending |
-| T2 | S1 | Writer: Procrastinate integration, research tasks, enqueue on request, worker entrypoint; tests | pending |
-| T3 | S2 | Writer: read-only analytics SQL views + role + Metabase connection guide; tests | pending |
+| T1 | S3 | Writer: ontology_version FK on EjecucionAnalisis (and revision), set at run time, shown in report/ficha; migration + tests | 69ca872 |
+| T2 | S1 | Writer: Procrastinate integration, research tasks, enqueue on request, worker entrypoint; tests | 66de18b |
+| T3 | S2 | Writer: read-only analytics SQL views + role + Metabase connection guide; tests | 6cbf7ef |
 
 ## Log
 
 - **L1** (2026-12-28) Owner prioritized these three and asked for an acceptance plan. Metabase OSS confirmed AGPLv3 (open source, free to self-host).
+- **L2** (2026-12-28) All three implemented and acceptance verified LIVE: (worker) an enqueued diagnosis was processed by a real Procrastinate worker to completada with 7 real-research assertions; (traceability) that execution recorded ontology version 1; (Metabase) the read-only role reads analytics.* and is denied on private tables. Test data cleaned. Full suite 468 tests pass. Live Metabase dashboard connection remains a server-side step.
