@@ -1,0 +1,126 @@
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DJANGO_SECRET_KEY: "${DJANGO_SECRET_KEY:?Set DJANGO_SECRET_KEY}"
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: "${DJANGO_ALLOWED_HOSTS:?Set DJANGO_ALLOWED_HOSTS}"
+      DJANGO_DB_NAME: "${ARANEA_DB_NAME:-aranea}"
+      DJANGO_DB_USER: "${ARANEA_DB_USER:-aranea_app}"
+      DJANGO_DB_PASSWORD: "${ARANEA_DB_PASSWORD:?Set ARANEA_DB_PASSWORD}"
+      DJANGO_DB_HOST: db
+      DJANGO_DB_PORT: "5432"
+      NAN_API_KEY: "${NAN_API_KEY:-}"
+      NAN_BASE_URL: "${NAN_BASE_URL:-https://api.nan.builders/v1}"
+      NAN_MODEL: "${NAN_MODEL:-qwen4-max}"
+      NAN_EMBEDDING_MODEL: "${NAN_EMBEDDING_MODEL:-qwen3-embedding}"
+      OPENALEX_MAILTO: "${OPENALEX_MAILTO:-}"
+      GUNICORN_WORKERS: "${GUNICORN_WORKERS:-3}"
+      GUNICORN_TIMEOUT: "${GUNICORN_TIMEOUT:-120}"
+      GUNICORN_LOG_LEVEL: "${GUNICORN_LOG_LEVEL:-info}"
+      GUNICORN_FORWARDED_ALLOW_IPS: "${GUNICORN_FORWARDED_ALLOW_IPS:-*}"
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "8000"
+    volumes:
+      - media:/app/media
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; s = socket.create_connection(('127.0.0.1', 8000), 5); s.close()"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  db:
+    image: pgvector/pgvector:pg18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "${ARANEA_DB_NAME:-aranea}"
+      POSTGRES_USER: "${POSTGRES_USER:-aranea_bootstrap}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}"
+      ARANEA_APP_USER: "${ARANEA_DB_USER:-aranea_app}"
+      ARANEA_APP_PASSWORD: "${ARANEA_DB_PASSWORD:?Set ARANEA_DB_PASSWORD}"
+      METABASE_DB_NAME: "${METABASE_DB_NAME:-metabase}"
+      METABASE_DB_USER: "${METABASE_DB_USER:-metabase_app}"
+      METABASE_DB_PASSWORD: "${METABASE_DB_PASSWORD:?Set METABASE_DB_PASSWORD}"
+      METABASE_READER_USER: "${METABASE_READER_USER:-aranea_metabase_ro}"
+      METABASE_READER_PASSWORD: "${METABASE_READER_PASSWORD:?Set METABASE_READER_PASSWORD}"
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./deploy/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 1m
+    logging: *default-logging
+
+  metabase:
+    image: ${METABASE_IMAGE:-metabase/metabase:latest}
+    restart: unless-stopped
+    environment:
+      MB_DB_TYPE: postgres
+      MB_DB_DBNAME: "${METABASE_DB_NAME:-metabase}"
+      MB_DB_HOST: db
+      MB_DB_PORT: "5432"
+      MB_DB_USER: "${METABASE_DB_USER:-metabase_app}"
+      MB_DB_PASS: "${METABASE_DB_PASSWORD:?Set METABASE_DB_PASSWORD}"
+      MB_ENCRYPTION_SECRET_KEY: "${MB_ENCRYPTION_SECRET_KEY:?Set MB_ENCRYPTION_SECRET_KEY}"
+      MB_SITE_URL: "https://${METABASE_DOMAIN:?Set METABASE_DOMAIN}"
+    depends_on:
+      db:
+        condition: service_healthy
+    expose:
+      - "3000"
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      ACME_EMAIL: "${ACME_EMAIL:?Set ACME_EMAIL}"
+      APP_DOMAIN: "${APP_DOMAIN:?Set APP_DOMAIN}"
+      METABASE_DOMAIN: "${METABASE_DOMAIN:?Set METABASE_DOMAIN}"
+      METABASE_BASIC_AUTH_USER: "${METABASE_BASIC_AUTH_USER:?Set METABASE_BASIC_AUTH_USER}"
+      METABASE_BASIC_AUTH_PASSWORD_HASH: "${METABASE_BASIC_AUTH_PASSWORD_HASH:?Set METABASE_BASIC_AUTH_PASSWORD_HASH}"
+    depends_on:
+      web:
+        condition: service_healthy
+      metabase:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    security_opt:
+      - no-new-privileges:true
+    logging: *default-logging
+
+volumes:
+  db_data:
+  media:
+  caddy_data:
+  caddy_config:

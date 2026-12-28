@@ -1,0 +1,23 @@
+.git/
+.venv/
+.env
+.env.*
+**/__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+media/
+staticfiles/
+design/
+docs/
+odd/
+.DS_Store
+*.sqlite3
+
+# Deployment-only files that are not needed inside the application image.
+deploy/README.md
+deploy/production.env.example
+deploy/postgres/
+compose.yaml
+Caddyfile

@@ -1,0 +1,36 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format console
+	}
+}
+
+{$APP_DOMAIN} {
+	import common
+
+	# WhiteNoise serves /static/ in the application. /media/ deliberately
+	# remains proxied too: laboratory reports require Django authentication.
+	reverse_proxy web:8000
+}
+
+{$METABASE_DOMAIN} {
+	import common
+
+	# Metabase authentication still applies; this is an additional edge gate.
+	basic_auth {
+		{$METABASE_BASIC_AUTH_USER} {$METABASE_BASIC_AUTH_PASSWORD_HASH}
+	}
+	reverse_proxy metabase:3000
+}
