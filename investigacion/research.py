@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -14,9 +15,13 @@ from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from .config import Settings, get_settings
 from .crossref import CrossrefClient
 from .europe_pmc import EuropePMCClient
+from .http import AcademicSearchError
 from .models import AcademicResult
 from .openalex import OpenAlexClient
 from .pubmed import PubMedClient
+
+
+logger = logging.getLogger(__name__)
 
 
 class CandidateCitation(BaseModel):
@@ -61,6 +66,24 @@ class ResearchClients:
     pubmed: SearchClient
 
 
+def _search_or_empty(
+    client: SearchClient, *, source: str, query: str, limit: int
+) -> list[AcademicResult]:
+    """Contain source failures at the tool boundary so research can continue."""
+
+    try:
+        return client.search(query, limit)
+    except AcademicSearchError as exc:
+        logger.warning("%s search failed: %s; returning no results", source, exc)
+    except Exception as exc:
+        logger.warning(
+            "Unexpected %s search error (%s); returning no results",
+            source,
+            type(exc).__name__,
+        )
+    return []
+
+
 def build_nan_model(settings: Settings) -> OpenAIChatModel:
     """Build the configured NaN model without making a network request."""
 
@@ -101,7 +124,9 @@ def build_research_agent(
     ) -> list[AcademicResult]:
         """Search OpenAlex for academic works matching a scientific query."""
 
-        return ctx.deps.openalex.search(query, limit)
+        return _search_or_empty(
+            ctx.deps.openalex, source="OpenAlex", query=query, limit=limit
+        )
 
     @agent.tool
     def search_crossref(
@@ -109,7 +134,9 @@ def build_research_agent(
     ) -> list[AcademicResult]:
         """Search Crossref for academic works matching a scientific query."""
 
-        return ctx.deps.crossref.search(query, limit)
+        return _search_or_empty(
+            ctx.deps.crossref, source="Crossref", query=query, limit=limit
+        )
 
     @agent.tool
     def search_europe_pmc(
@@ -117,7 +144,9 @@ def build_research_agent(
     ) -> list[AcademicResult]:
         """Search Europe PMC for biomedical literature matching a query."""
 
-        return ctx.deps.europe_pmc.search(query, limit)
+        return _search_or_empty(
+            ctx.deps.europe_pmc, source="Europe PMC", query=query, limit=limit
+        )
 
     @agent.tool
     def search_pubmed(
@@ -125,7 +154,9 @@ def build_research_agent(
     ) -> list[AcademicResult]:
         """Search PubMed for biomedical literature matching a query."""
 
-        return ctx.deps.pubmed.search(query, limit)
+        return _search_or_empty(
+            ctx.deps.pubmed, source="PubMed", query=query, limit=limit
+        )
 
     return agent
 

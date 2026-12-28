@@ -8,6 +8,7 @@ from pydantic_ai.models.function import FunctionModel
 from pydantic_ai.models.test import TestModel
 
 from investigacion.config import Settings
+from investigacion.http import AcademicSearchError
 from investigacion.models import AcademicResult
 
 
@@ -144,6 +145,116 @@ class ResearchAgentTests(unittest.TestCase):
             self.assertIsInstance(part.content[0], AcademicResult)
             self.assertIn("kefir study", part.content[0].title)
             self.assertEqual(part.content[0].retrieval_date, date(2026, 1, 1))
+
+    def test_failed_search_returns_empty_results_and_agent_run_completes(self) -> None:
+        from investigacion.research import build_research_agent
+
+        clients = fake_clients()
+
+        def respond(messages, info):
+            if not any(isinstance(message, ModelResponse) for message in messages):
+                return ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            "search_pubmed",
+                            {"query": "kefir", "limit": 1},
+                            tool_call_id="call-search-pubmed",
+                        )
+                    ]
+                )
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        info.output_tools[0].name,
+                        OUTPUT_ARGS,
+                        tool_call_id="structured-output",
+                    )
+                ]
+            )
+
+        agent = build_research_agent(
+            settings=Settings(),
+            model=FunctionModel(respond),
+        )
+        with patch.object(
+            clients.pubmed,
+            "search",
+            side_effect=AcademicSearchError(
+                "PubMed request failed: ConnectError", source="PubMed"
+            ),
+        ) as search:
+            with self.assertLogs("investigacion.research", level="WARNING") as logs:
+                run = agent.run_sync("What is kefir?", deps=clients)
+
+        search.assert_called_once_with("kefir", 1)
+        self.assertIn("PubMed", "\n".join(logs.output))
+        self.assertEqual(run.output.summary, OUTPUT_ARGS["summary"])
+        tool_returns = [
+            part
+            for message in run.all_messages()
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name == "search_pubmed"
+        ]
+        self.assertEqual(len(tool_returns), 1)
+        self.assertEqual(tool_returns[0].content, [])
+
+    def test_unexpected_search_errors_return_empty_results_for_every_tool(self) -> None:
+        from investigacion.research import build_research_agent
+
+        clients = fake_clients()
+        tool_names = (
+            "search_openalex",
+            "search_crossref",
+            "search_europe_pmc",
+            "search_pubmed",
+        )
+
+        def respond(messages, info):
+            if not any(isinstance(message, ModelResponse) for message in messages):
+                return ModelResponse(
+                    parts=[
+                        ToolCallPart(
+                            name,
+                            {"query": "kefir", "limit": 1},
+                            tool_call_id=f"call-{name}",
+                        )
+                        for name in tool_names
+                    ]
+                )
+            return ModelResponse(
+                parts=[
+                    ToolCallPart(
+                        info.output_tools[0].name,
+                        OUTPUT_ARGS,
+                        tool_call_id="structured-output",
+                    )
+                ]
+            )
+
+        agent = build_research_agent(
+            settings=Settings(),
+            model=FunctionModel(respond),
+        )
+        with (
+            patch.object(clients.openalex, "search", side_effect=ConnectionError),
+            patch.object(clients.crossref, "search", side_effect=ConnectionError),
+            patch.object(clients.europe_pmc, "search", side_effect=ConnectionError),
+            patch.object(clients.pubmed, "search", side_effect=ConnectionError),
+            self.assertLogs("investigacion.research", level="WARNING") as logs,
+        ):
+            run = agent.run_sync("What is kefir?", deps=clients)
+
+        self.assertEqual(run.output.summary, OUTPUT_ARGS["summary"])
+        self.assertEqual(len(logs.output), 4)
+        tool_returns = [
+            part
+            for message in run.all_messages()
+            for part in message.parts
+            if isinstance(part, ToolReturnPart) and part.tool_name.startswith("search_")
+        ]
+        self.assertEqual(len(tool_returns), 4)
+        for part in tool_returns:
+            self.assertEqual(part.content, [])
 
     def test_nan_model_id_and_base_url_come_from_config(self) -> None:
         from investigacion.research import build_nan_model
