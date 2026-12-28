@@ -52,6 +52,16 @@ def env_debug(env) -> bool:
     return env.get("DJANGO_DEBUG", "").strip().lower() in ("1", "true", "yes")
 
 
+def env_bool(env, key: str, default: bool) -> bool:
+    """Read an explicit boolean, retaining the safe default if invalid."""
+    value = env.get(key, "").strip().lower()
+    if value in ("1", "true", "yes", "on"):
+        return True
+    if value in ("0", "false", "no", "off"):
+        return False
+    return default
+
+
 def _is_placeholder_key(key: str) -> bool:
     lowered = key.strip().lower()
     return (
@@ -96,6 +106,46 @@ ALLOWED_HOSTS = [
     for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
     if host.strip()
 ]
+
+# Development and tests keep Django's ordinary non-production behavior. The
+# explicit defaults also prevent values from surviving a settings reload.
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SESSION_COOKIE_SAMESITE = "Lax"
+CSRF_COOKIE_SAMESITE = "Lax"
+SECURE_SSL_REDIRECT = False
+SECURE_HSTS_SECONDS = 0
+SECURE_HSTS_INCLUDE_SUBDOMAINS = False
+SECURE_HSTS_PRELOAD = False
+SECURE_PROXY_SSL_HEADER = None
+USE_X_FORWARDED_HOST = False
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+SECURE_REFERRER_POLICY = "same-origin"
+
+if not DEBUG and not RUNNING_TESTS:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = env_bool(
+        os.environ, "DJANGO_SECURE_SSL_REDIRECT", default=True
+    )
+    SECURE_HSTS_SECONDS = max(
+        0, int(os.environ.get("DJANGO_SECURE_HSTS_SECONDS", "31536000"))
+    )
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
+
+    # Caddy is the sole public ingress and terminates TLS. Do not expose
+    # Gunicorn directly: forwarded headers are trusted only behind that proxy.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # Django still validates the forwarded host against ALLOWED_HOSTS.
+    USE_X_FORWARDED_HOST = env_bool(
+        os.environ, "DJANGO_USE_X_FORWARDED_HOST", default=True
+    )
+
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = "DENY"
+    SECURE_REFERRER_POLICY = "same-origin"
 
 # Database: PostgreSQL. Empty USER/HOST connect as the OS user over the
 # default local socket.

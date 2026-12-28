@@ -376,6 +376,87 @@ class SettingsRulesTests(TestCase):
         key = self.resolve_secret_key({}, debug=False, testing=True)
         self.assertTrue(key.startswith("django-insecure-"))
 
+    development_security_settings = {
+        "SESSION_COOKIE_SECURE": False,
+        "CSRF_COOKIE_SECURE": False,
+        "SESSION_COOKIE_SAMESITE": "Lax",
+        "CSRF_COOKIE_SAMESITE": "Lax",
+        "SECURE_SSL_REDIRECT": False,
+        "SECURE_HSTS_SECONDS": 0,
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS": False,
+        "SECURE_HSTS_PRELOAD": False,
+        "SECURE_PROXY_SSL_HEADER": None,
+        "USE_X_FORWARDED_HOST": False,
+        "SECURE_CONTENT_TYPE_NOSNIFF": True,
+        "X_FRAME_OPTIONS": "DENY",
+        "SECURE_REFERRER_POLICY": "same-origin",
+    }
+    production_security_settings = {
+        **development_security_settings,
+        "SESSION_COOKIE_SECURE": True,
+        "CSRF_COOKIE_SECURE": True,
+        "SECURE_SSL_REDIRECT": True,
+        "SECURE_HSTS_SECONDS": 31536000,
+        "SECURE_HSTS_INCLUDE_SUBDOMAINS": True,
+        "SECURE_HSTS_PRELOAD": True,
+        "SECURE_PROXY_SSL_HEADER": ("HTTP_X_FORWARDED_PROTO", "https"),
+        "USE_X_FORWARDED_HOST": True,
+    }
+
+    def assert_settings_after_reload(self, env, argv, expected):
+        controlled_env = {"DJANGO_SECRET_KEY": "test-only-random-signing-key", **env}
+        try:
+            with mock.patch.dict(os.environ, controlled_env, clear=True):
+                with mock.patch.object(sys, "argv", argv):
+                    importlib.reload(self.settings_module)
+                    for name, value in expected.items():
+                        with self.subTest(setting=name):
+                            self.assertEqual(getattr(self.settings_module, name), value)
+        finally:
+            importlib.reload(self.settings_module)
+
+    def test_security_settings_are_enabled_when_debug_is_disabled(self):
+        self.assert_settings_after_reload(
+            {"DJANGO_DEBUG": "false"},
+            ["manage.py"],
+            self.production_security_settings,
+        )
+
+    def test_security_tunables_can_be_overridden(self):
+        self.assert_settings_after_reload(
+            {
+                "DJANGO_DEBUG": "false",
+                "DJANGO_SECURE_SSL_REDIRECT": "false",
+                "DJANGO_SECURE_HSTS_SECONDS": "0",
+                "DJANGO_USE_X_FORWARDED_HOST": "false",
+            },
+            ["manage.py"],
+            {
+                "SECURE_SSL_REDIRECT": False,
+                "SECURE_HSTS_SECONDS": 0,
+                "USE_X_FORWARDED_HOST": False,
+            },
+        )
+
+    def test_security_settings_are_not_forced_when_debug_is_enabled(self):
+        self.assert_settings_after_reload(
+            {
+                "DJANGO_DEBUG": "true",
+                "DJANGO_SECURE_SSL_REDIRECT": "true",
+                "DJANGO_SECURE_HSTS_SECONDS": "31536000",
+                "DJANGO_USE_X_FORWARDED_HOST": "true",
+            },
+            ["manage.py"],
+            self.development_security_settings,
+        )
+
+    def test_security_settings_are_not_forced_during_tests(self):
+        self.assert_settings_after_reload(
+            {"DJANGO_DEBUG": "false"},
+            ["manage.py", "test"],
+            self.development_security_settings,
+        )
+
     def test_non_test_command_with_test_argument_enforces_signing_key(self):
         env = {k: v for k, v in os.environ.items() if k != "DJANGO_SECRET_KEY"}
         env["DJANGO_DEBUG"] = "false"
