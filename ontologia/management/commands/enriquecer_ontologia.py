@@ -28,13 +28,16 @@ from ...governance import (
     ErrorCertificacion,
     certificar_version,
     guardar_concepto_borrador,
+    guardar_relacion_borrador,
     obtener_o_crear_version_candidata,
+    retirar_concepto,
 )
 from ...models import (
     Compuesto,
     Concepto,
     EmbeddingVector,
     Referencia,
+    Relacion,
     TipoOperacion,
     TransformacionCompuesto,
     VersionOntologia,
@@ -48,6 +51,13 @@ LEMON_TITLE = (
     "Hot-Air Drying"
 )
 DRYING_OPERATION = "Secado a baja temperatura"
+PARENT_OPERATION = "Operación de transformación"
+PARENT_OPERATION_EN = "Transformation operation"
+SEQUENCE_RELATION = "precede"
+SEQUENCE_PAIRS = (
+    ("Horneado", "Mezclado/recubrimiento"),
+    ("Mezclado/recubrimiento", DRYING_OPERATION),
+)
 ESTIMATED_RETENTION_FACTOR = Decimal("0.6")
 ESTIMATE_LABEL = (
     "ESTIMACIÓN: factor_retencion=0,6; valor conservador provisional, "
@@ -188,9 +198,13 @@ class Command(BaseCommand):
                 compounds_created += 1
             compounds.append(compound)
 
-        concepts, concepts_created, certified_version = self._ensure_operations(
-            reviewer
-        )
+        (
+            concepts,
+            concepts_created,
+            certified_version,
+            relations_created,
+            retired_concepts,
+        ) = self._ensure_operations(reviewer)
         operation_records_created = self._ensure_operation_records()
         reference, reference_created = self._ensure_reference(source_title)
         transformations_created = 0
@@ -222,6 +236,8 @@ class Command(BaseCommand):
             "compounds_created": compounds_created,
             "concepts_created": concepts_created,
             "certified_version": certified_version,
+            "relations_created": relations_created,
+            "retired_concepts": retired_concepts,
             "operation_records_created": operation_records_created,
             "reference_created": reference_created,
             "reference": reference,
@@ -232,30 +248,75 @@ class Command(BaseCommand):
         }
 
     @staticmethod
-    def _ensure_operations(reviewer):
-        concepts = {}
-        missing = []
-        for spec in OPERATION_SPECS:
-            concept = (
-                Concepto.objects.filter(
-                    nombre__iexact=spec["nombre"],
-                    tipo__iexact="operacion",
-                    estado=Concepto.Estado.ACTIVO,
-                )
-                .order_by("pk")
-                .first()
+    def _find_active_operation_concept(nombre):
+        return (
+            Concepto.objects.filter(
+                nombre__iexact=nombre,
+                tipo__iexact="operacion",
+                estado=Concepto.Estado.ACTIVO,
+                version__estado=VersionOntologia.Estado.ACTIVA,
             )
-            if concept is None:
-                missing.append(spec)
-            else:
-                concepts[spec["nombre"]] = concept
+            .order_by("-version__numero", "pk")
+            .first()
+        )
 
-        if not missing:
-            return concepts, 0, None
+    @classmethod
+    def _has_complete_operation_graph(cls, concepts, parent):
+        if parent is None or len(concepts) != len(OPERATION_SPECS):
+            return False
+        if any(concept.padre_id != parent.pk for concept in concepts.values()):
+            return False
+        for origin_name, destination_name in SEQUENCE_PAIRS:
+            if not Relacion.objects.filter(
+                concepto_origen=concepts[origin_name],
+                concepto_destino=concepts[destination_name],
+                tipo__iexact=SEQUENCE_RELATION,
+                version__estado=VersionOntologia.Estado.ACTIVA,
+            ).exists():
+                return False
+        return True
 
+    @classmethod
+    def _ensure_operations(cls, reviewer):
+        active_operations = {}
+        for spec in OPERATION_SPECS:
+            concept = cls._find_active_operation_concept(spec["nombre"])
+            if concept is not None:
+                active_operations[spec["nombre"]] = concept
+        active_parent = cls._find_active_operation_concept(PARENT_OPERATION)
+        if cls._has_complete_operation_graph(active_operations, active_parent):
+            concepts = {PARENT_OPERATION: active_parent, **active_operations}
+            return concepts, 0, None, 0, 0
+
+        previous_active_version = (
+            VersionOntologia.objects.filter(
+                estado=VersionOntologia.Estado.ACTIVA
+            )
+            .order_by("-numero", "-pk")
+            .first()
+        )
         candidate = obtener_o_crear_version_candidata()
         created = 0
-        for spec in missing:
+        relations_created = 0
+        parent = (
+            Concepto.objects.filter(
+                version=candidate,
+                nombre__iexact=PARENT_OPERATION,
+                tipo__iexact="operacion",
+            )
+            .order_by("pk")
+            .first()
+        )
+        if parent is None:
+            parent = guardar_concepto_borrador(
+                nombre=PARENT_OPERATION,
+                nombre_canonico_en=PARENT_OPERATION_EN,
+                tipo="operacion",
+            )
+            created += 1
+
+        concepts = {PARENT_OPERATION: parent}
+        for spec in OPERATION_SPECS:
             concept = (
                 Concepto.objects.filter(
                     version=candidate,
@@ -266,17 +327,47 @@ class Command(BaseCommand):
                 .first()
             )
             if concept is None:
-                concept = guardar_concepto_borrador(
-                    nombre=spec["nombre"],
-                    nombre_canonico_en=spec["nombre_canonico_en"],
-                    tipo="operacion",
-                )
+                active_concept = active_operations.get(spec["nombre"])
+                if active_concept is not None:
+                    concept = guardar_concepto_borrador(
+                        active_concept, padre=parent
+                    )
+                else:
+                    concept = guardar_concepto_borrador(
+                        nombre=spec["nombre"],
+                        nombre_canonico_en=spec["nombre_canonico_en"],
+                        tipo="operacion",
+                        padre=parent,
+                    )
                 created += 1
+            elif concept.padre_id != parent.pk:
+                concept = guardar_concepto_borrador(concept, padre=parent)
             concepts[spec["nombre"]] = concept
 
+        for origin_name, destination_name in SEQUENCE_PAIRS:
+            relation = (
+                Relacion.objects.filter(
+                    version=candidate,
+                    concepto_origen=concepts[origin_name],
+                    concepto_destino=concepts[destination_name],
+                    tipo__iexact=SEQUENCE_RELATION,
+                )
+                .order_by("pk")
+                .first()
+            )
+            if relation is None:
+                guardar_relacion_borrador(
+                    concepto_origen=concepts[origin_name],
+                    concepto_destino=concepts[destination_name],
+                    tipo=SEQUENCE_RELATION,
+                )
+                relations_created += 1
+
         change = (
-            "Incorpora conceptos rutinarios de horneado, secado a baja "
-            "temperatura y mezclado/recubrimiento."
+            "Incorpora el concepto padre «Operación de transformación», su "
+            "jerarquía sobre horneado, secado a baja temperatura y "
+            "mezclado/recubrimiento, y la secuencia de proceso entre esas "
+            "operaciones."
         )
         if change not in candidate.cambios:
             candidate.cambios = f"{candidate.cambios.rstrip()}\n{change}".strip()
@@ -289,9 +380,42 @@ class Command(BaseCommand):
             )
         except ErrorCertificacion as exc:
             raise CommandError(str(exc)) from exc
+        retired = cls._retire_superseded_operations(
+            previous_active_version,
+            concepts,
+        )
         for concept in concepts.values():
             concept.refresh_from_db(fields=["estado"])
-        return concepts, created, certified
+        return concepts, created, certified, relations_created, retired
+
+    @staticmethod
+    def _retire_superseded_operations(previous_version, concepts):
+        if previous_version is None:
+            return 0
+        managed_keys = {
+            PARENT_OPERATION.casefold(),
+            *(spec["nombre"].casefold() for spec in OPERATION_SPECS),
+        }
+        replacements = {
+            concept.nombre.casefold(): concept for concept in concepts.values()
+        }
+        retired = 0
+        previous_concepts = Concepto.objects.filter(
+            version=previous_version,
+            estado=Concepto.Estado.ACTIVO,
+            tipo__iexact="operacion",
+        ).order_by("pk")
+        for old_concept in previous_concepts:
+            key = old_concept.nombre.casefold()
+            replacement = replacements.get(key)
+            if (
+                key in managed_keys
+                and replacement is not None
+                and replacement.pk != old_concept.pk
+            ):
+                retirar_concepto(old_concept)
+                retired += 1
+        return retired
 
     @staticmethod
     def _ensure_operation_records():
@@ -488,6 +612,9 @@ class Command(BaseCommand):
             "limoneno PubChem CID 22311 y citral PubChem CID 638014.",
             f"Conceptos de operación: {result['concepts_created']} creados; "
             f"{version_summary}.",
+            "Jerarquía de transformación y secuencia de proceso: "
+            f"{result['relations_created']} relaciones creadas; "
+            f"{result['retired_concepts']} conceptos previos retirados.",
             "Tipos de operación estructurados: "
             f"{result['operation_records_created']} creados.",
             f"Transformaciones: {result['transformations_created']} creadas "

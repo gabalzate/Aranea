@@ -27,6 +27,8 @@ from .management.commands.enriquecer_ontologia import (
     DRYING_OPERATION,
     ESTIMATED_RETENTION_FACTOR,
     LEMON_DOI,
+    PARENT_OPERATION,
+    SEQUENCE_RELATION,
     Command as EnriquecerOntologiaCommand,
 )
 from .models import (
@@ -35,6 +37,7 @@ from .models import (
     Concepto,
     EmbeddingVector,
     Referencia,
+    Relacion,
     TipoOperacion,
     TransformacionCompuesto,
     VersionOntologia,
@@ -152,6 +155,7 @@ class EnriquecerOntologiaTests(TestCase):
             "compuestos": Compuesto.objects.count(),
             "transformaciones": TransformacionCompuesto.objects.count(),
             "conceptos": Concepto.objects.count(),
+            "relaciones": Relacion.objects.count(),
             "tipos": TipoOperacion.objects.count(),
             "versiones": VersionOntologia.objects.count(),
             "referencias": Referencia.objects.count(),
@@ -164,11 +168,12 @@ class EnriquecerOntologiaTests(TestCase):
             {
                 "compuestos": 2,
                 "transformaciones": 2,
-                "conceptos": 3,
+                "conceptos": 4,
+                "relaciones": 2,
                 "tipos": 3,
                 "versiones": 1,
                 "referencias": 1,
-                "embeddings": 3,
+                "embeddings": 4,
             },
         )
         self.assertEqual(
@@ -177,6 +182,7 @@ class EnriquecerOntologiaTests(TestCase):
                 "compuestos": Compuesto.objects.count(),
                 "transformaciones": TransformacionCompuesto.objects.count(),
                 "conceptos": Concepto.objects.count(),
+                "relaciones": Relacion.objects.count(),
                 "tipos": TipoOperacion.objects.count(),
                 "versiones": VersionOntologia.objects.count(),
                 "referencias": Referencia.objects.count(),
@@ -211,7 +217,7 @@ class EnriquecerOntologiaTests(TestCase):
         self.assertIn(LEMON_TITLE, referencia.cita)
         self.operacion.refresh_from_db()
         self.assertEqual(self.operacion.tipo, DRYING_OPERATION)
-        self.assertEqual(Concepto.objects.filter(estado=Concepto.Estado.ACTIVO).count(), 3)
+        self.assertEqual(Concepto.objects.filter(estado=Concepto.Estado.ACTIVO).count(), 4)
         version = VersionOntologia.objects.get()
         self.assertEqual(version.estado, VersionOntologia.Estado.ACTIVA)
         self.assertEqual(list(version.revisores.all()), [self.revisor])
@@ -222,6 +228,88 @@ class EnriquecerOntologiaTests(TestCase):
             self.assertIn(LEMON_DOI, output)
         self.assertIn("2 creadas", first_output)
         self.assertIn("0 creadas", second_output)
+
+    def test_enrichment_creates_parent_hierarchy_and_process_sequence_idempotently(self):
+        self.run_command()
+
+        parent = Concepto.objects.get(
+            nombre=PARENT_OPERATION, estado=Concepto.Estado.ACTIVO
+        )
+        self.assertEqual(parent.tipo, "operacion")
+        concepts = {
+            concept.nombre: concept
+            for concept in Concepto.objects.filter(
+                estado=Concepto.Estado.ACTIVO,
+                tipo__iexact="operacion",
+            )
+        }
+        expected_operations = (
+            "Horneado",
+            "Mezclado/recubrimiento",
+            DRYING_OPERATION,
+        )
+        for name in expected_operations:
+            self.assertEqual(concepts[name].padre_id, parent.pk)
+        self.assertCountEqual(
+            Relacion.objects.values_list(
+                "concepto_origen__nombre", "concepto_destino__nombre", "tipo"
+            ),
+            [
+                ("Horneado", "Mezclado/recubrimiento", SEQUENCE_RELATION),
+                ("Mezclado/recubrimiento", DRYING_OPERATION, SEQUENCE_RELATION),
+            ],
+        )
+        first_counts = (
+            Concepto.objects.count(),
+            Relacion.objects.count(),
+            VersionOntologia.objects.count(),
+        )
+        self.run_command()
+        self.assertEqual(
+            first_counts,
+            (
+                Concepto.objects.count(),
+                Relacion.objects.count(),
+                VersionOntologia.objects.count(),
+            ),
+        )
+        self.assertEqual(
+            Concepto.objects.filter(estado=Concepto.Estado.ACTIVO).count(), 4
+        )
+
+    def test_enrichment_migrates_existing_active_operations_without_duplicates(self):
+        active_version = VersionOntologia.objects.create(
+            numero=1,
+            estado=VersionOntologia.Estado.ACTIVA,
+            cambios="Versión vigente previa",
+        )
+        for nombre in ("Horneado", "Mezclado/recubrimiento", DRYING_OPERATION):
+            Concepto.objects.create(
+                nombre=nombre,
+                tipo="operacion",
+                estado=Concepto.Estado.ACTIVO,
+                version=active_version,
+            )
+
+        self.run_command()
+
+        active_version.refresh_from_db()
+        self.assertEqual(active_version.estado, VersionOntologia.Estado.RETIRADA)
+        self.assertEqual(
+            VersionOntologia.objects.filter(
+                estado=VersionOntologia.Estado.ACTIVA
+            ).count(),
+            1,
+        )
+        active_concepts = Concepto.objects.filter(
+            estado=Concepto.Estado.ACTIVO,
+            tipo__iexact="operacion",
+        )
+        self.assertEqual(active_concepts.count(), 4)
+        parent = active_concepts.get(nombre=PARENT_OPERATION)
+        for nombre in ("Horneado", "Mezclado/recubrimiento", DRYING_OPERATION):
+            self.assertEqual(active_concepts.get(nombre=nombre).padre_id, parent.pk)
+        self.assertEqual(Relacion.objects.count(), 2)
 
     def test_matching_transformation_changes_composition_without_research(self):
         self.run_command()

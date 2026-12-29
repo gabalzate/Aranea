@@ -1,6 +1,7 @@
 """Server-rendered, superuser-only ontology workshop."""
 
 from functools import wraps
+from types import SimpleNamespace
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -159,8 +160,41 @@ def _grafo_records(request):
     return conceptos, relaciones, tipo, busqueda
 
 
+def _grafo_hierarchy_links(conceptos):
+    """Return visible parent -> child concept pairs within the same version."""
+    visible = {concepto.pk: concepto for concepto in conceptos}
+    links = []
+    for concepto in conceptos:
+        padre = visible.get(concepto.padre_id)
+        if padre is not None and padre.version_id == concepto.version_id:
+            links.append((padre, concepto))
+    return links
+
+
 def _grafo_payload(conceptos, relaciones):
     """Serialize graph records using Cytoscape's element data contract."""
+    edges = [
+        {
+            "data": {
+                "id": str(relacion.pk),
+                "source": str(relacion.concepto_origen_id),
+                "target": str(relacion.concepto_destino_id),
+                "label": relacion.tipo,
+            }
+        }
+        for relacion in relaciones
+    ]
+    edges.extend(
+        {
+            "data": {
+                "id": f"jerarquia-{hijo.pk}",
+                "source": str(padre.pk),
+                "target": str(hijo.pk),
+                "label": "jerarquía",
+            }
+        }
+        for padre, hijo in _grafo_hierarchy_links(conceptos)
+    )
     return {
         "nodes": [
             {
@@ -173,17 +207,7 @@ def _grafo_payload(conceptos, relaciones):
             }
             for concepto in conceptos
         ],
-        "edges": [
-            {
-                "data": {
-                    "id": str(relacion.pk),
-                    "source": str(relacion.concepto_origen_id),
-                    "target": str(relacion.concepto_destino_id),
-                    "label": relacion.tipo,
-                }
-            }
-            for relacion in relaciones
-        ],
+        "edges": edges,
     }
 
 
@@ -208,6 +232,22 @@ def grafo(request):
             {
                 "relacion": relacion,
                 "otro": relacion.concepto_origen,
+                "saliente": False,
+            }
+        )
+    for padre, hijo in _grafo_hierarchy_links(conceptos):
+        jerarquia = SimpleNamespace(tipo="jerarquía")
+        adyacencia[padre.pk]["relaciones"].append(
+            {
+                "relacion": jerarquia,
+                "otro": hijo,
+                "saliente": True,
+            }
+        )
+        adyacencia[hijo.pk]["relaciones"].append(
+            {
+                "relacion": jerarquia,
+                "otro": padre,
                 "saliente": False,
             }
         )

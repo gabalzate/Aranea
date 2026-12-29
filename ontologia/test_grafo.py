@@ -127,6 +127,55 @@ class GrafoOntologiaTests(TestCase):
         )
         self.assertEqual(payload["edges"], [])
 
+    def test_json_includes_directed_hierarchy_and_relation_edges(self):
+        padre = Concepto.objects.create(
+            nombre="Operación de transformación",
+            tipo="operacion",
+            estado=Concepto.Estado.ACTIVO,
+            version=self.version,
+        )
+        self.horneado.padre = padre
+        self.horneado.save(update_fields=["padre"])
+        self.client.force_login(self.superuser)
+
+        response = self.client.get(reverse("ontologia_grafo_datos"))
+
+        payload = response.json()
+        edges = [edge["data"] for edge in payload["edges"]]
+        hierarchy = [
+            edge
+            for edge in edges
+            if edge["source"] == str(padre.pk)
+            and edge["target"] == str(self.horneado.pk)
+        ]
+        self.assertEqual(len(hierarchy), 1)
+        self.assertEqual(hierarchy[0]["label"], "jerarquía")
+        relation = [
+            edge
+            for edge in edges
+            if edge["source"] == str(self.horneado.pk)
+            and edge["target"] == str(self.quercetina.pk)
+        ]
+        self.assertEqual(len(relation), 1)
+        self.assertEqual(relation[0]["label"], "transforma")
+
+        filtered = self.client.get(
+            reverse("ontologia_grafo_datos"), {"q": "Baking"}
+        ).json()
+        self.assertEqual(filtered["edges"], [])
+
+        graph_page = self.client.get(reverse("ontologia_grafo"))
+        self.assertContains(
+            graph_page,
+            'Operación de transformación → <a href="{}">Horneado</a>'.format(
+                reverse("ontologia_concepto", args=(self.horneado.pk,))
+            ),
+        )
+        self.assertContains(graph_page, "(jerarquía)")
+        self.assertIn(
+            '"target-arrow-shape": "triangle"', graph_page.content.decode()
+        )
+
     def test_accessible_adjacency_fallback_is_server_rendered(self):
         self.client.force_login(self.superuser)
 
