@@ -67,8 +67,15 @@ class HitoUso(models.Model):
         return f"{self.get_tipo_display()} #{self.referencia_id}"
 
 
+class SeleccionModelo(models.Model):
+    """Global selection log; the last saved choice is used for new requests."""
+
+    nombre = models.CharField(max_length=128)
+    fecha = models.DateTimeField(auto_now_add=True)
+
+
 class IntentoCosto(models.Model):
-    """Known or estimated COP amounts for one real diagnosis attempt.
+    """Known or estimated COP amounts for one research attempt.
 
     ``None`` amount components are unknown and pending reconciliation, not free.
     One row represents the whole execution attempt, including all its operations.
@@ -104,6 +111,11 @@ class IntentoCosto(models.Model):
         default=HitoUso.Origen.CLIENTE,
     )
     estimado = models.BooleanField(default=False)
+    tokens_entrada = models.PositiveBigIntegerField(null=True, blank=True)
+    tokens_salida = models.PositiveBigIntegerField(null=True, blank=True)
+    tokens_totales = models.PositiveBigIntegerField(null=True, blank=True)
+    duracion_ms = models.PositiveBigIntegerField(null=True, blank=True)
+    parcial = models.BooleanField(null=True, blank=True)
 
     objects = TenantManager()
 

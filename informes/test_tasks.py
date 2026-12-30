@@ -131,7 +131,7 @@ class ResearchTaskTests(InMemoryQueueTestCase):
         )
         for task_name, pipeline_name, execution_type in cases:
             with self.subTest(task=task_name):
-                def complete(version, *, _execution_type=execution_type):
+                def complete(version, *, modelo=None, _execution_type=execution_type):
                     execution = EjecucionAnalisis.objects.create(
                         empresa=version.empresa,
                         version=version,

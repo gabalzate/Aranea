@@ -290,6 +290,9 @@ class MejorasPageTests(ComposicionViewsTestCase):
         )
 
     def test_request_enqueues_improvements_task_without_running_inline(self):
+        from telemetria.seleccion import seleccionar_modelo
+
+        seleccionar_modelo("modelo-a")
         self._publish_diagnosis()
         url = reverse("mejoras_solicitar", args=[self.producto_a.pk])
         with mock.patch(
@@ -301,7 +304,7 @@ class MejorasPageTests(ComposicionViewsTestCase):
         self.assertRedirects(
             response, reverse("mejoras_producto", args=[self.producto_a.pk])
         )
-        task.defer.assert_called_once_with(version_id=self.version_a.pk)
+        task.defer.assert_called_once_with(version_id=self.version_a.pk, modelo="modelo-a")
         pipeline.assert_not_called()
         self.assertFalse(
             EjecucionAnalisis.objects.filter(

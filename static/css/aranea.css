@@ -328,6 +328,27 @@ p {
   letter-spacing: 0.05em;
 }
 
+.consumo { overflow-wrap: anywhere; }
+.consumo summary { cursor: pointer; color: var(--mint-soft); }
+.consumo select, .consumo button { max-width: 100%; white-space: normal; }
+.consumo .review-card { min-width: 0; }
+
+.panel.motor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  margin-bottom: 26px;
+}
+
+.motor > div { flex: 1 1 350px; }
+.motor h2, .motor form { margin: 0; }
+.motor p { margin: 6px 0 0; color: #bdbdc5; font-size: 15px; }
+.motor__estado { font: 12px var(--mono); color: var(--muted); }
+.motor__estado[data-estado="activo"] { color: var(--mint); }
+.motor__estado[data-estado="fallo"] { color: #ffa6a6; }
+.motor button { max-width: 100%; white-space: normal; }
+
 .home-admin h1 {
   margin-bottom: 24px;
   font-size: clamp(2.1rem, 5vw, 3.5rem);

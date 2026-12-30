@@ -1,0 +1,31 @@
+<section class="panel motor" aria-labelledby="motor-titulo" aria-live="polite"
+  {% if motor == 'iniciando' or motor == 'sin_senal' or motor == 'activo' %}
+    hx-get="{% url 'motor_estado' %}?desde={{ desde }}" hx-swap="outerHTML"
+    hx-trigger="load delay:{% if motor == 'iniciando' %}2{% else %}10{% endif %}s"
+  {% endif %}>
+  <div>
+    <div class="inline-actions">
+      <h2 id="motor-titulo">Motor de investigación</h2>
+      <strong class="motor__estado" data-estado="{{ motor }}">{{ motor.label }}</strong>
+    </div>
+    {% if motor == 'activo' %}
+      <p>Procesa la cola de todas las empresas, un trabajo a la vez. Recibirá también los próximos envíos.</p>
+    {% elif motor == 'externo' %}
+      <p>Hay un trabajador activo. No se puede confirmar qué cola atiende. No se iniciará otro.</p>
+    {% elif motor == 'supervisado' %}
+      <p>El inicio desde el panel está deshabilitado. No se detecta actividad del servicio.</p>
+    {% elif motor == 'iniciando' or motor == 'sin_senal' %}
+      <p>Esperando la señal del motor. Si no llega, revisa el servicio. No se iniciará una segunda copia.</p>
+    {% else %}
+      {% if motor == 'fallo' %}<p role="alert">El proceso se interrumpió. Revisa el servicio antes de volver a iniciarlo.</p>{% endif %}
+      <p>Procesará los trabajos pendientes y futuros de todas las empresas. Puede consumir créditos de servicios externos.</p>
+    {% endif %}
+  </div>
+  {% if motor == 'detenido' or motor == 'fallo' %}
+    <form method="post" action="{% url 'motor_iniciar' %}">
+      {% csrf_token %}
+      <input type="hidden" name="desde" value="{{ desde }}">
+      <button type="submit">Iniciar motor de investigación</button>
+    </form>
+  {% endif %}
+</section>

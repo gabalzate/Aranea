@@ -8,6 +8,7 @@ from procrastinate.contrib.django import app
 
 from atributos.pipeline import generar_atributos
 from composicion.pipeline import calcular_composicion, generar_mejoras
+from investigacion.config import get_settings
 from productos.models import Version
 
 from .models import EjecucionAnalisis
@@ -104,13 +105,14 @@ def calcular_composicion_task(version_id: int):
 
 
 @app.task(queue=RESEARCH_QUEUE, retry=INPUT_RETRY)
-def generar_mejoras_task(version_id: int):
+def generar_mejoras_task(version_id: int, modelo: str | None = None):
     """Generate improvements unless this version already has an active run."""
     if _active_version_execution(version_id, EjecucionAnalisis.Tipo.MEJORAS) is not None:
         return None
     version = Version.objects.select_related("producto", "empresa").get(pk=version_id)
     try:
-        return generar_mejoras(version)
+        # Jobs queued before snapshots used the configured NaN default.
+        return generar_mejoras(version, modelo=modelo or get_settings().nan_model)
     except Exception:
         logger.exception("Improvements for version %s failed.", version_id)
         return None

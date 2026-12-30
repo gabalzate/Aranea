@@ -1,7 +1,6 @@
 """Diagnosis orchestration from a frozen formula to a queued report review."""
 
 from collections.abc import Callable
-from decimal import Decimal
 
 from django.db import transaction
 
@@ -19,11 +18,10 @@ from investigacion import (
     run_research,
 )
 from productos.models import Operacion, Version
+from telemetria.consumo import ConsumoIntento
 from telemetria.models import ResolucionElemento
-from telemetria.services import (
-    registrar_costo_intento,
-    registrar_resolucion_elemento,
-)
+from telemetria.seleccion import modelo_actual
+from telemetria.services import registrar_resolucion_elemento
 
 from .models import Aseveracion, EjecucionAnalisis, RevisionInforme
 from .ontology import capturar_version_ontologia
@@ -31,11 +29,6 @@ from .reutilizacion import capturar_dependencias
 
 Research = Callable[[str], ResearchResult]
 ResolutionClassifier = Callable[..., str]
-
-# Documented provisional estimate: COP 10,000 / 1M input tokens and COP
-# 30,000 / 1M output tokens. It is replaced by provider billing reconciliation.
-COP_POR_TOKEN_ENTRADA = Decimal("0.01")
-COP_POR_TOKEN_SALIDA = Decimal("0.03")
 
 
 def solicitar_diagnostico(
@@ -71,6 +64,7 @@ def solicitar_diagnostico(
             tipo=EjecucionAnalisis.Tipo.DIAGNOSTICO,
             estado=EjecucionAnalisis.Estado.PENDIENTE,
             origen=origen,
+            modelo_investigacion=modelo_actual(),
         )
 
 
@@ -206,38 +200,6 @@ def _research_claims(result):
     return synthesis.claims
 
 
-def _result_token_usages(result):
-    """Extract checkpoint token counts without depending on runner internals."""
-    checkpoints = getattr(result, "checkpoints", None)
-    if checkpoints is not None:
-        return [
-            checkpoint.token_usage
-            for checkpoint in checkpoints
-            if checkpoint.token_usage
-        ]
-    usage = getattr(result, "token_usage", None)
-    return [usage] if usage else []
-
-
-def _estimated_api_cost(usages):
-    """Aggregate known tokens; total-only usage uses the input-token rate."""
-    if not usages:
-        return None
-    input_tokens = 0
-    output_tokens = 0
-    total_only_tokens = 0
-    for usage in usages:
-        input_tokens += usage.get("input_tokens", 0)
-        output_tokens += usage.get("output_tokens", 0)
-        if not usage.get("input_tokens") and not usage.get("output_tokens"):
-            total_only_tokens += usage.get("total_tokens", 0)
-    cost = (
-        Decimal(input_tokens + total_only_tokens) * COP_POR_TOKEN_ENTRADA
-        + Decimal(output_tokens) * COP_POR_TOKEN_SALIDA
-    )
-    return cost.quantize(Decimal("0.01"))
-
-
 def _default_resolution_classifier(*, research_used, resolved, **_context):
     """Classify the pipeline's explicit source path.
 
@@ -284,14 +246,12 @@ def ejecutar_diagnostico(
     resolution_classifier: ResolutionClassifier | None = None,
 ) -> RevisionInforme:
     """Research operations, persist claims, telemetry, and queue DatosCol review."""
-    research = research or run_research
     resolution_classifier = resolution_classifier or _default_resolution_classifier
     ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
     capturar_version_ontologia(ejecucion)
     ejecucion.intentos += 1
     ejecucion.save(update_fields=["intentos"])
-    attempt_number = ejecucion.intentos
-    token_usages = []
+    consumo = ConsumoIntento(ejecucion)
     step = "preparing research"
     try:
         version = ejecucion.version
@@ -335,8 +295,7 @@ def ejecutar_diagnostico(
                 )
                 continue
 
-            result = research(decision.payload.question)
-            token_usages.extend(_result_token_usages(result))
+            result = consumo.call(decision.payload.question, run_research, research)
             claims = _research_claims(result)
             for claim in claims:
                 _store_claim(ejecucion, operacion, claim, verifier)
@@ -367,12 +326,4 @@ def ejecutar_diagnostico(
         ejecucion.save(update_fields=["detalle_fallo"])
         raise
     finally:
-        estimated_cost = _estimated_api_cost(token_usages)
-        registrar_costo_intento(
-            ejecucion,
-            intento=attempt_number,
-            costo_api=estimated_cost,
-            costo_compute=(Decimal("0.00") if estimated_cost is not None else None),
-            origen=ejecucion.origen,
-            estimado=estimated_cost is not None,
-        )
+        consumo.record()

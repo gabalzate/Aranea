@@ -83,6 +83,8 @@ class EjecucionAnalisis(models.Model):
         max_length=20, choices=Origen.choices, default=Origen.CLIENTE
     )
     fecha = models.DateTimeField(auto_now_add=True)
+    # Snapshot at submission. Earlier executions have no trustworthy model ID.
+    modelo_investigacion = models.CharField(max_length=128, null=True, editable=False)
     intentos = models.PositiveIntegerField(default=0)
     detalle_fallo = models.TextField(blank=True)
 

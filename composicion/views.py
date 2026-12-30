@@ -15,6 +15,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from informes.models import EjecucionAnalisis, RevisionInforme
 from informes.tasks import calcular_composicion_task, generar_mejoras_task
+from telemetria.seleccion import modelo_actual
 from productos.models import Producto
 
 from .models import OpcionMejora, ResultadoComposicion
@@ -178,6 +179,6 @@ def mejoras_solicitar(request, pk):
             "Las mejoras requieren un diagnóstico publicado para esta versión.",
         )
         return redirect("mejoras_producto", pk=producto.pk)
-    generar_mejoras_task.defer(version_id=version.pk)
+    generar_mejoras_task.defer(version_id=version.pk, modelo=modelo_actual())
     messages.success(request, "Solicitud de mejoras encolada.")
     return redirect("mejoras_producto", pk=producto.pk)

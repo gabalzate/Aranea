@@ -12,6 +12,8 @@ from informes.ontology import capturar_version_ontologia
 from investigacion import run_research
 from ontologia.models import Compuesto
 from productos.models import Operacion, Version
+from telemetria.consumo import ConsumoIntento
+from telemetria.seleccion import modelo_actual
 
 from .models import ContenidoCompuesto, OpcionMejora, ResultadoComposicion
 
@@ -288,9 +290,8 @@ _OPTION_LABEL = re.compile(
 )
 
 
-def _research_improvements(question):
+def _research_improvements(result):
     """Adapt the general research result to the four-field option contract."""
-    result = run_research(question)
     options = []
     for claim in result.claims:
         labels = list(_OPTION_LABEL.finditer(claim.text))
@@ -359,7 +360,8 @@ def _store_improvement(ejecucion, version, option):
 
 
 def generar_mejoras(
-    version: Version, *, research: ImprovementResearch | None = None
+    version: Version, *, research: ImprovementResearch | None = None,
+    modelo: str | None = None,
 ) -> RevisionInforme:
     """Generate ranked improvements after publication of the version's diagnosis."""
     diagnostico_publicado = version.ejecuciones_analisis.filter(
@@ -371,18 +373,23 @@ def generar_mejoras(
             "Las mejoras requieren un diagnóstico publicado para esta versión."
         )
 
-    research = research if research is not None else _research_improvements
     ejecucion = EjecucionAnalisis.objects.create(
         empresa=version.empresa,
         version=version,
         tipo=EjecucionAnalisis.Tipo.MEJORAS,
+        modelo_investigacion=modelo if modelo is not None else modelo_actual(),
+        intentos=1,
         estado=EjecucionAnalisis.Estado.PENDIENTE,
     )
     ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
     capturar_version_ontologia(ejecucion)
+    consumo = ConsumoIntento(ejecucion)
     step = "obteniendo opciones de mejora"
     try:
-        options = _rank_improvements(research(_IMPROVEMENT_QUESTION))
+        result = consumo.call(_IMPROVEMENT_QUESTION, run_research, research)
+        options = _rank_improvements(
+            _research_improvements(result) if research is None else result
+        )
         step = "guardando opciones y creando la revisión"
         with transaction.atomic():
             for option in options:
@@ -401,3 +408,5 @@ def generar_mejoras(
         ejecucion.detalle_fallo = f"{step}: {type(exc).__name__}: {exc}"
         ejecucion.save(update_fields=["detalle_fallo"])
         raise
+    finally:
+        consumo.record()

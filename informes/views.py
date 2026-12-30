@@ -2,19 +2,21 @@
 
 from functools import wraps
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import F
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template import RequestContext, Template
 from django.utils import timezone
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 
 from evidencia.models import FichaEvidencia
 from productos.models import Version
+from telemetria.seleccion import modelo_actual, seleccionar_modelo
 
 from .forms import (
     AssertionEditForm,
@@ -23,6 +25,8 @@ from .forms import (
     ReviewLayersForm,
 )
 from .models import Aseveracion, EdicionAseveracion, EjecucionAnalisis, RevisionInforme
+from .motor import estado_motor, iniciar_motor
+from .panel_consumo import ModeloForm, consumo_por_producto
 from .pipeline import solicitar_diagnostico
 from .seguimiento import productos_registrados, solicitudes_en_espera
 from .tasks import enqueue_diagnosis
@@ -95,6 +99,24 @@ def execution_detail(request, pk):
 
 
 @superuser_required
+@require_http_methods(["GET", "POST"])
+def panel_consumo(request):
+    form = ModeloForm(request.POST if request.method == "POST" else None)
+    if form.is_valid():
+        try:
+            seleccionar_modelo(form.cleaned_data["modelo"] or form.cleaned_data["nuevo"])
+        except ValidationError as error:
+            form.add_error(None, error)
+        else:
+            messages.success(request, "Modelo guardado para las nuevas solicitudes.")
+            return redirect("panel_consumo")
+    return render(request, "informes/consumo.html", {
+        "form": form, "actual": modelo_actual(),
+        "pagina": consumo_por_producto(request.GET.get("pagina")),
+    })
+
+
+@superuser_required
 @require_GET
 def producto_seguimiento(request):
     """Read-only cross-company overview, separate from scientific review."""
@@ -103,6 +125,27 @@ def producto_seguimiento(request):
         "informes/seguimiento_productos.html",
         {"pagina": productos_registrados(request.GET.get("pagina"))},
     )
+
+
+@superuser_required
+@require_GET
+def motor_estado(request):
+    return render(request, "informes/_motor.html", {
+        "motor": estado_motor(), "desde": request.GET.get("desde"),
+    })
+
+
+@superuser_required
+@require_POST
+def motor_iniciar(request):
+    if not settings.ARANEA_MOTOR_WEB:
+        raise PermissionDenied
+    try:
+        if not iniciar_motor():
+            messages.info(request, "Ya hay un trabajador o un inicio en curso.")
+    except OSError:
+        messages.error(request, "No se pudo iniciar el motor. Revisa el servicio e inténtalo de nuevo.")
+    return redirect("review_queue" if request.POST.get("desde") == "revision" else "home")
 
 
 @superuser_required
@@ -128,6 +171,7 @@ def review_queue(request):
         {
             "revisiones": revisiones,
             "solicitudes": solicitudes_en_espera(request.GET.get("pagina")),
+            "motor": estado_motor(),
         },
     )
 

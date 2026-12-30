@@ -60,6 +60,11 @@ def registrar_costo_intento(
     moneda="COP",
     origen=None,
     estimado=False,
+    tokens_entrada=None,
+    tokens_salida=None,
+    tokens_totales=None,
+    duracion_ms=None,
+    parcial=None,
 ):
     """Create or reconcile the single cost row for one real execution attempt."""
     if isinstance(intento, bool) or not isinstance(intento, int) or intento < 1:
@@ -67,6 +72,16 @@ def registrar_costo_intento(
     for amount in (costo_api, costo_compute):
         if amount is not None and Decimal(amount) < 0:
             raise ValueError("Cost amounts cannot be negative.")
+    # Billing-only reconciliation must leave research measurements intact.
+    measurements = {}
+    if parcial is not None:
+        measurements = {
+            "tokens_entrada": tokens_entrada,
+            "tokens_salida": tokens_salida,
+            "tokens_totales": tokens_totales,
+            "duracion_ms": duracion_ms,
+            "parcial": parcial,
+        }
     return IntentoCosto.objects.update_or_create(
         ejecucion=ejecucion,
         intento=intento,
@@ -77,6 +92,7 @@ def registrar_costo_intento(
             "moneda": moneda,
             "origen": origen or ejecucion.origen,
             "estimado": estimado,
+            **measurements,
         },
     )[0]
 

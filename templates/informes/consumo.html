@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="consumo">
+  <p class="kicker">// ADMINISTRACIÓN · TODAS LAS EMPRESAS</p>
+  <h1>Modelo y consumo</h1>
+  <section class="panel form-panel">
+    <h2>Modelo actual: {{ actual }}</h2>
+    <p>Solo cambia las nuevas solicitudes de diagnóstico y mejoras. Las solicitudes en cola o en curso conservan su modelo.</p>
+    <p>Usa un ID compatible con NaN. Solo se valida el formato, no la disponibilidad.</p>
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">Guardar modelo</button>
+    </form>
+  </section>
+  <h2>Consumo por producto</h2>
+  <p>Se suman los intentos de diagnóstico y mejoras de todas las versiones. El tiempo de investigación excluye cola y revisión. «—» indica datos ausentes; los datos parciales solo incluyen las mediciones disponibles.</p>
+  <p>Estimación provisional de ARANEA: 0,01 COP por token de entrada y 0,03 COP por token de salida. No es una factura.</p>
+  <div class="review-list">
+    {% for producto in pagina %}
+      <article class="review-card">
+        <header class="review-card__header">
+          <h3>{{ producto.nombre }}</h3>
+          <span class="record-meta">{{ producto.empresa__nombre }}</span>
+        </header>
+        {% if producto.medido %}
+          {% if producto.parcial %}<p class="kicker">Datos parciales</p>{% endif %}
+          <p>Tokens · Entrada: {{ producto.tokens_entrada|default_if_none:'—' }} · Salida: {{ producto.tokens_salida|default_if_none:'—' }} · Total: {{ producto.tokens_totales|default_if_none:'—' }}</p>
+          <p>Tiempo: {% if producto.duracion_ms != None %}{{ producto.duracion_ms }} ms{% else %}—{% endif %}</p>
+          <p>Coste API: {% for clave, importe in producto.costos.items %}
+            {{ importe|floatformat:'2u' }} {{ clave.0 }}{% if clave.1 %} (estimación de ARANEA){% endif %}{% if not forloop.last %} · {% endif %}
+          {% empty %}—{% endfor %}</p>
+        {% else %}
+          <p>Sin mediciones</p>
+        {% endif %}
+        {% if producto.ejecuciones %}
+          <details>
+            <summary>Modelos por ejecución</summary>
+            <ul>
+              {% for run in producto.ejecuciones %}
+                <li>Versión {{ run.version__numero }} · {% if run.tipo == 'mejoras' %}Mejoras{% else %}Diagnóstico{% endif %} #{{ run.id }} · {{ run.modelo_investigacion|default:'Modelo no registrado' }}</li>
+              {% endfor %}
+            </ul>
+          </details>
+        {% endif %}
+      </article>
+    {% empty %}
+      <p class="empty-state">No hay productos registrados.</p>
+    {% endfor %}
+  </div>
+  {% if pagina.has_other_pages %}
+    <nav class="inline-actions" aria-label="Páginas de productos">
+      {% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+      Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+      {% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+    </nav>
+  {% endif %}
+</div>
+{% endblock %}

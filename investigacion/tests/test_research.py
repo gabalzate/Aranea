@@ -79,12 +79,26 @@ class ResearchAgentTests(unittest.TestCase):
         )
 
         self.assertIsInstance(result, ResearchResult)
+        self.assertGreater(result._token_usage["total_tokens"], 0)
+        self.assertNotIn("_token_usage", result.model_dump())
+        self.assertNotIn("_token_usage", ResearchResult.model_json_schema()["properties"])
         self.assertEqual(result.summary, OUTPUT_ARGS["summary"])
         self.assertEqual(result.claims[0].text, OUTPUT_ARGS["claims"][0]["text"])
         citation = result.claims[0].citations[0]
         self.assertEqual(citation.title, "A candidate kefir study")
         self.assertEqual(citation.doi, "10.1000/kefir")
         self.assertIsNone(citation.pmid)
+
+    def test_unreported_provider_usage_is_not_a_free_call(self) -> None:
+        from pydantic_ai.usage import RunUsage
+        from investigacion.research import ResearchResult, run_research
+
+        with patch("investigacion.research.build_research_agent") as build:
+            run = build.return_value.run_sync.return_value
+            run.output = ResearchResult(summary="Respuesta sin metadatos")
+            run.usage = RunUsage()
+            result = run_research("Example?", settings=Settings(), clients=fake_clients())
+        self.assertIsNone(result._token_usage)
 
     def test_all_search_tools_are_callable_and_return_structured_results(self) -> None:
         from investigacion.research import build_research_agent

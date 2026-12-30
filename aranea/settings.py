@@ -164,6 +164,8 @@ DATABASES = {
 # Research tasks are synchronous and blocking, so workers run one job at a time.
 PROCRASTINATE_DATABASE_ALIAS = "default"
 PROCRASTINATE_WORKER_DEFAULTS = {"concurrency": 1}
+# Production normally delegates to a supervisor, never spawn from tests.
+ARANEA_MOTOR_WEB = env_bool(os.environ, "ARANEA_MOTOR_WEB", default=DEBUG) and not RUNNING_TESTS
 
 INSTALLED_APPS = [
     "procrastinate.contrib.django",

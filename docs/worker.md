@@ -25,7 +25,19 @@ La aplicación `procrastinate.contrib.django` aporta sus propias migraciones
 índices y funciones en PostgreSQL; no hace falta generar migraciones en ARANEA
 ni ejecutar el comando SQL `schema` independiente.
 
-## Ejecutar el trabajador
+## Iniciar desde Administración
+
+Con una cuenta de superusuario, pulsa **Iniciar motor de investigación** en **Administración** o **Revisión de informes**. No hay que reenviar diagnósticos pendientes. Este botón arranca un proceso independiente para **todas las empresas**: atiende la cola `research` de uno en uno y queda esperando nuevas solicitudes, incluso al cerrar el navegador. La investigación puede consumir créditos externos.
+
+- **Iniciando / Esperando señal**: se solicitó el inicio, pero aún no está confirmado. **Activo** requiere una reserva del motor y una señal de actividad reciente de Procrastinate. No significa que ya haya un informe.
+- **Trabajador externo**: hay actividad, pero la señal no identifica la cola. Comprueba el servicio antes de iniciar otro. **Gestión externa**: el arranque web está deshabilitado.
+- Si el inicio falla o la señal no llega, revisa los registros del servidor, la configuración y la conexión a PostgreSQL. No vuelvas a enviar los productos. Recarga la página para comprobar el estado.
+
+El control web está habilitado por defecto en desarrollo (`DJANGO_DEBUG=true`); `ARANEA_MOTOR_WEB=false` lo desactiva. Fuera de desarrollo queda deshabilitado salvo habilitación explícita (`ARANEA_MOTOR_WEB=true`). Usa esta opción solo en un servidor que admita procesos persistentes y una conexión PostgreSQL de sesión estable. No la combines con otro supervisor. El botón no instala un servicio ni reinicia el proceso después de reiniciar el equipo. Al terminar el proceso (por ejemplo con SIGTERM), se libera la reserva.
+
+## Ejecutar el trabajador por terminal (alternativa)
+
+El botón utiliza `python manage.py motor_investigacion`, que conserva una reserva exclusiva en PostgreSQL mientras ejecuta el trabajador continuo. El comando directo de Procrastinate no participa en esta reserva; no lo lances en paralelo con el motor web.
 
 En local, desde la raíz del proyecto:
 
@@ -63,7 +75,11 @@ trabajador.
 
 ## Fallos y reanudación
 
-Cada pipeline guarda la ejecución como **Fallida** y conserva el detalle interno
+El [piloto científico](motor-piloto.md) está desactivado por defecto. Si la
+ejecución ya tiene marca de piloto, se conserva el motor y solo se informa de
+un fallo genérico. Reanudar por ID exige autorización para repetir llamadas.
+
+Fuera del piloto, cada pipeline guarda la ejecución como **Fallida** y conserva el detalle interno
 para DatosCol. La tarea registra la excepción y la contiene para no derribar el
 proceso trabajador. Los fallos dentro del pipeline no tienen reintentos
 automáticos: así no se repiten llamadas externas de investigación. Los errores

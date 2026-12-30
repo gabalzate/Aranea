@@ -12,6 +12,8 @@
     </div>
   </header>
 
+  {% include 'informes/_motor.html' with desde='revision' %}
+
   <div class="review-list">
     {% for revision in revisiones %}
       <article class="review-card">

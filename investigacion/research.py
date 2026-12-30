@@ -6,7 +6,7 @@ import logging
 from dataclasses import dataclass
 from typing import Protocol
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, PrivateAttr, model_validator
 from pydantic_ai import Agent, RunContext
 from pydantic_ai.models import Model
 from pydantic_ai.models.openai import OpenAIChatModel
@@ -48,6 +48,7 @@ class ResearchClaim(BaseModel):
 class ResearchResult(BaseModel):
     """Structured research answer returned by the agent."""
 
+    _token_usage: dict[str, int] | None = PrivateAttr(default=None)
     summary: str = Field(min_length=1)
     claims: list[ResearchClaim] = Field(default_factory=list)
 
@@ -178,4 +179,11 @@ def run_research(
         pubmed=PubMedClient(),
     )
     agent = build_research_agent(settings=settings, model=model)
-    return agent.run_sync(question, deps=clients).output
+    from .runner import ResearchRunner
+
+    run = agent.run_sync(question, deps=clients)
+    result = run.output
+    usage = ResearchRunner._token_usage(run)
+    # RunUsage also defaults to all zeros when the provider omits usage.
+    result._token_usage = usage if any(usage.values()) else None
+    return result
