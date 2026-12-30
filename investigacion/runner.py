@@ -220,13 +220,23 @@ class ResearchRunner:
         )
 
     def _search(self, plan: ResearchPlan, search_limit: int) -> _StepOutcome:
-        clients = (
-            ("OpenAlex", self.clients.openalex),
-            ("Crossref", self.clients.crossref),
-            ("Europe PMC", self.clients.europe_pmc),
-            ("PubMed", self.clients.pubmed),
+        records = self.search_records(plan, self.clients, search_limit)
+        return _StepOutcome(
+            outputs={"records": [record.model_dump(mode="json") for record in records]}
         )
-        records = [
+
+    @staticmethod
+    def search_records(
+        plan: ResearchPlan, providers: ResearchClients, search_limit: int
+    ) -> list[SearchRecord]:
+        """Synchronous search stage, independent of filesystem checkpoints."""
+        clients = (
+            ("OpenAlex", providers.openalex),
+            ("Crossref", providers.crossref),
+            ("Europe PMC", providers.europe_pmc),
+            ("PubMed", providers.pubmed),
+        )
+        return [
             SearchRecord(
                 query=sub_question,
                 client=client_name,
@@ -235,13 +245,6 @@ class ResearchRunner:
             for sub_question in plan.sub_questions
             for client_name, client in clients
         ]
-        return _StepOutcome(
-            outputs={
-                "records": [
-                    record.model_dump(mode="json") for record in records
-                ]
-            }
-        )
 
     def _synthesize(
         self,
