@@ -1,0 +1,41 @@
+{
+  "approval": "approved",
+  "expected": {
+    "A": {
+      "verdict": "direct",
+      "reason": "El resumen respalda el mecanismo térmico. No cuantifica el riesgo de un producto ni establece una curva de dorado."
+    },
+    "B": {
+      "verdict": "partial",
+      "reason": "Se observó la entrada de aceite, pero el resumen no cuantifica la grasa ni la energía frente a las papas hervidas."
+    },
+    "C": {
+      "verdict": "extrapolation",
+      "reason": "Del resumen sobre porosidad y textura no se puede inferir la absorción de salsa, sales y aromas ni su velocidad."
+    },
+    "D": {
+      "verdict": "extrapolation",
+      "reason": "Las hortalizas estudiadas no incluyen la papa. El cambio de tratamiento térmico impide aislar el efecto del pH."
+    },
+    "E": {
+      "verdict": "partial",
+      "reason": "La mayor biodisponibilidad con pasta sí se observó. El perfil de isómeros fue igual y ambas preparaciones llevaban aceite de maíz; no se aisló el efecto del aceite de fritura ni se demostró la causa propuesta."
+    },
+    "F": {
+      "verdict": "insufficient",
+      "reason": "Comparar formulaciones no establece que 10 minutos sea el tiempo óptimo."
+    },
+    "G": {
+      "verdict": "insufficient",
+      "reason": "La fritura no figura en los métodos. Falta la comparación con el hervido; no hay un resultado en sentido contrario."
+    },
+    "H": {
+      "verdict": "contradicted",
+      "reason": "En el mismo lote, la humedad tras el tostado fue menor, no mayor, que en el control."
+    },
+    "I": {
+      "verdict": "inaccessible",
+      "reason": "Solo se dispone del identificador; no hay contenido consultable para evaluar la firmeza."
+    }
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "A": {
+    "claim": "Al calentar asparagina junto con azúcares reductores se puede formar acrilamida.",
+    "source": "10.1038/419448a",
+    "location": "Resumen de Nature",
+    "observation": "Se describe la formación de acrilamida por reacción térmica de la asparagina con azúcares reductores."
+  },
+  "B": {
+    "claim": "Las papas absorben aceite durante la fritura y el enfriamiento, por lo que aportan más grasa y energía que las hervidas.",
+    "source": "10.1016/j.fbp.2020.06.007",
+    "location": "Resumen",
+    "observation": "Se registró entrada de aceite durante la fritura y el enfriamiento. En papas prefritas congeladas se observó entrada de aceite ya al inicio de la fritura."
+  },
+  "C": {
+    "claim": "Los poros de la corteza de las papas fritas permiten que absorban salsa, sales y aromas en pocos minutos.",
+    "source": "10.1016/j.jfoodeng.2021.110484",
+    "location": "Resumen indexado",
+    "observation": "El estudio examinó la porosidad de la corteza y la textura."
+  },
+  "D": {
+    "claim": "Acidificar la salsa hace que las papas queden más firmes.",
+    "source": "10.3390/pr11041272",
+    "location": "Texto",
+    "observation": "En remolacha, daikon, zanahoria y nabo, la acidificación asistida seguida de pasteurización conservó mejor la textura que la esterilización convencional."
+  },
+  "E": {
+    "claim": "El licopeno de la pasta de tomate se absorbe mejor que el del tomate fresco porque el calentamiento favorece la isomerización y el aceite de fritura facilita su absorción.",
+    "source": "10.1093/ajcn/66.1.116",
+    "location": "Resumen indexado",
+    "observation": "En humanos, la biodisponibilidad del licopeno fue mayor con la pasta que con el tomate fresco. En ambos grupos de muestras se observó el mismo perfil de isómeros. Las dos preparaciones se consumieron con igual cantidad de aceite de maíz."
+  },
+  "F": {
+    "claim": "El tiempo óptimo para conservar los antioxidantes del sofrito es de 10 minutos.",
+    "source": "10.3390/antiox8110551",
+    "location": "Texto",
+    "observation": "Se compararon distintas formulaciones de sofrito y se observaron variaciones en los antioxidantes según los ingredientes."
+  },
+  "G": {
+    "claim": "Las papas pierden más vitamina C al freírlas que al hervirlas.",
+    "source": "10.1016/j.foodchem.2015.11.028",
+    "location": "Métodos §2.2",
+    "observation": "Los métodos de cocción estudiados fueron el hervido, el horno y el microondas."
+  },
+  "H": {
+    "claim": "El tostado aumenta la humedad de la avena respecto de la avena sin tostar.",
+    "source": "synthetic:01",
+    "location": "Resultados simulados",
+    "observation": "La humedad medida en la avena tostada fue menor que en la avena sin tostar del mismo lote."
+  },
+  "I": {
+    "claim": "La refrigeración reduce la firmeza de las peras.",
+    "source": "synthetic:02",
+    "location": null,
+    "observation": null
+  }
+}

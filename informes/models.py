@@ -6,6 +6,7 @@ and raw SQL bypass that application-level guard.
 """
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.db import models
 
 from cuentas.managers import TenantManager
@@ -115,6 +116,36 @@ class EjecucionAnalisis(models.Model):
         _transition_estado(self, new_estado, allowed)
 
 
+class PilotSearch(models.Model):
+    """Checkpoint privado de una búsqueda pública completada."""
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE)
+    version = models.ForeignKey(Version, on_delete=models.CASCADE)
+    ejecucion = models.ForeignKey(EjecucionAnalisis, on_delete=models.CASCADE)
+    operacion = models.ForeignKey(Operacion, on_delete=models.CASCADE)
+    source = models.CharField(max_length=32)
+    topic = models.CharField(max_length=100)
+    limit = models.PositiveSmallIntegerField()
+    results = models.JSONField()
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=("empresa", "version", "ejecucion", "operacion", "source", "topic", "limit"),
+                name="unique_pilot_search",
+            )
+        ]
+
+    def save(self, *args, **kwargs):
+        for parent in ("version", "ejecucion", "operacion"):
+            _check_parent_empresa(self, parent)
+        if self.version_id != self.ejecucion.version_id or self.version_id != self.operacion.version_id:
+            raise ValueError("Versión incompatible.")
+        super().save(*args, **kwargs)
+
+
 class Aseveracion(models.Model):
     """A claim, its evidence and its review layers (specs S3, S4 and S6)."""
 
@@ -205,6 +236,60 @@ class Aseveracion(models.Model):
         }
         certezas = [self.certeza, *self.apoyos.values_list("certeza", flat=True)]
         return max(certezas, key=order.__getitem__)
+
+
+class FuenteAseveracion(models.Model):
+    """Immutable source observation; only informes.fuentes inserts sets."""
+
+    class Acceso(models.TextChoices):
+        METADATOS = "metadatos", "Metadata only"
+        RESUMEN = "resumen", "Abstract"
+        TEXTO_COMPLETO = "texto_completo", "Full text"
+
+    empresa = models.ForeignKey(Empresa, on_delete=models.CASCADE, related_name="+")
+    aseveracion = models.ForeignKey(
+        Aseveracion, on_delete=models.CASCADE, related_name="fuentes"
+    )
+    # Bind the observation to its original scope even if parents are reassigned.
+    ejecucion = models.ForeignKey(
+        EjecucionAnalisis, on_delete=models.CASCADE, related_name="+"
+    )
+    version = models.ForeignKey(Version, on_delete=models.CASCADE, related_name="+")
+    identificador = models.CharField(max_length=400)
+    version_fuente = models.CharField(max_length=128)
+    acceso = models.CharField(max_length=20, choices=Acceso.choices)
+    ubicacion = models.TextField(blank=True)
+    pasaje = models.TextField(blank=True)
+    alimento = models.TextField(blank=True)
+    tratamiento = models.TextField(blank=True)
+    resultado = models.TextField(blank=True)
+    limites = models.TextField(blank=True)
+    verificacion = models.CharField(
+        max_length=20, choices=Aseveracion.Verificacion.choices,
+        default=Aseveracion.Verificacion.PENDING,
+    )
+    respaldo = models.CharField(max_length=32, default="sin_evaluar", editable=False)
+    aplicabilidad = models.CharField(max_length=32, default="sin_evaluar", editable=False)
+
+    objects = TenantManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["aseveracion", "identificador", "version_fuente"],
+                name="unique_claim_source_version",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(respaldo="sin_evaluar", aplicabilidad="sin_evaluar"),
+                name="source_not_assessed",
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        raise ValidationError("Use guardar_fuentes para registrar las fuentes.")
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Las fuentes registradas son inmutables.")
 
 
 class DependenciaAseveracion(models.Model):
