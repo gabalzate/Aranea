@@ -62,6 +62,9 @@
     </form>
   {% endif %}
 
+  {% if piloto %}
+    {% include "informes/revision_piloto.html" %}
+  {% else %}
   <section aria-labelledby="assertions-title">
     <div class="section-heading">
       <h2 id="assertions-title">Aseveraciones y evidencia</h2>
@@ -191,5 +194,6 @@
         <button type="submit">Publicar informe</button>
       </form>
     </section>
+  {% endif %}
   {% endif %}
 {% endblock %}

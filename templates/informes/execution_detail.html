@@ -24,6 +24,15 @@
     <p class="status-note" role="status">Este análisis requiere atención. DatosCol revisará la incidencia; no es necesario que hagas nada más.</p>
   {% endif %}
 
+  {% if piloto %}
+    {% for copia in copias %}
+      {% if not forloop.first %}<details><summary>Versión anterior {{ copia.numero }}</summary>{% endif %}
+      {% include "informes/copia_piloto.html" %}
+      {% if not forloop.first %}</details>{% endif %}
+    {% empty %}
+      <p class="empty-state">El informe estará disponible cuando DatosCol lo publique.</p>
+    {% endfor %}
+  {% else %}
   <section class="panel" id="ficha-evidencia" aria-labelledby="evidence-sheet-title">
     <div class="section-heading">
       <h2 id="evidence-sheet-title">Ficha de evidencia</h2>
@@ -72,5 +81,6 @@
     </section>
   {% else %}
     <p class="empty-state">Las aseveraciones estarán disponibles cuando DatosCol publique el informe.</p>
+  {% endif %}
   {% endif %}
 {% endblock %}

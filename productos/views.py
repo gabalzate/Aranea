@@ -712,6 +712,7 @@ def _published_history(user, versions):
         RevisionInforme.objects.for_user(user)
         .filter(
             ejecucion__version__in=versions,
+            ejecucion__piloto__isnull=True,
             estado=RevisionInforme.Estado.PUBLICADA,
         )
         .select_related("revisor", "ejecucion__version")

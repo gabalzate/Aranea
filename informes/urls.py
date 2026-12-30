@@ -19,6 +19,7 @@ urlpatterns = [
         views.execution_detail,
         name="ejecucion_detail",
     ),
+    path("revisiones/<int:pk>/piloto/<str:accion>/", views.revision_piloto, name="revision_piloto"),
     path("revisiones/", views.review_queue, name="review_queue"),
     path(
         "revisiones/<int:pk>/",

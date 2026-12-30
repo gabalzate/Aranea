@@ -227,7 +227,8 @@ def evaluar_reutilizacion(
         .order_by("-fecha_decision", "-pk")
         .first()
     )
-    if revision_origen is None:
+    # No sustituir un piloto publicado por un diagnóstico anterior.
+    if revision_origen is None or hasattr(revision_origen.ejecucion, "piloto"):
         return []
 
     aseveraciones = list(

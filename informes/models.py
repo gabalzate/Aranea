@@ -15,6 +15,21 @@ from ontologia.models import VersionOntologia
 from productos.models import Operacion, Version
 
 
+_PUBLICACION = object()
+
+
+def _piloto(record):
+    """Comprobar ambos extremos incluso si el formulario cambió la ejecución."""
+    anterior = type(record).objects.filter(pk=record.pk, ejecucion__piloto__isnull=False).first()
+    if anterior and anterior.ejecucion_id != record.ejecucion_id:
+        raise ValueError('No se puede reasignar un registro de piloto.')
+    if anterior or Piloto.objects.filter(ejecucion_id=record.ejecucion_id).exists():
+        if record.pk and not anterior:
+            raise ValueError('No se puede incorporar un registro existente al piloto.')
+        return True, anterior
+    return False, None
+
+
 def _check_parent_empresa(record, parent_field_name):
     """Reject a parent link that crosses companies."""
     parent = getattr(record, parent_field_name)
@@ -100,6 +115,12 @@ class EjecucionAnalisis(models.Model):
 
     def save(self, *args, **kwargs):
         _check_parent_empresa(self, "version")
+        if self.pk and Piloto.objects.filter(ejecucion_id=self.pk).exists():
+            previa = type(self).objects.get(pk=self.pk)
+            if (previa.estado == self.Estado.COMPLETADA or previa.empresa_id != self.empresa_id
+                    or previa.version_id != self.version_id or previa.tipo != self.tipo
+                    or previa.modelo_investigacion != self.modelo_investigacion):
+                raise ValueError('Diagnóstico de piloto protegido.')
         super().save(*args, **kwargs)
 
     def transition_to(self, new_estado):
@@ -223,6 +244,12 @@ class Aseveracion(models.Model):
     def save(self, *args, **kwargs):
         _check_parent_empresa(self, "ejecucion")
         _check_parent_empresa(self, "operacion")
+        servicio = kwargs.pop('_servicio', None)
+        piloto, anterior = _piloto(self)
+        if piloto and servicio is not _PUBLICACION and (
+            anterior or self.ejecucion.estado != 'ejecutando' or self.ejecucion.revisiones.exists()
+        ):
+            raise ValueError('Use la revisión de piloto.')
         super().save(*args, **kwargs)
 
     def certeza_efectiva(self):
@@ -468,6 +495,19 @@ class RevisionInforme(models.Model):
 
     def save(self, *args, **kwargs):
         _check_parent_empresa(self, "ejecucion")
+        servicio = kwargs.pop('_servicio', None)
+        piloto, anterior = _piloto(self)
+        if piloto and servicio is not _PUBLICACION:
+            if not anterior:
+                permitido = self.estado == self.Estado.EN_COLA and not self.ejecucion.revisiones.exists()
+            else:
+                permitido = kwargs.get('update_fields') == ['estado'] and (
+                    (anterior.estado == self.Estado.EN_COLA and self.estado == self.Estado.EN_REVISION)
+                    or (anterior.estado == self.Estado.EN_REVISION and self.estado == self.Estado.PUBLICADA
+                        and PublicacionPiloto.objects.filter(revision_id=self.pk).exists())
+                )
+            if not permitido:
+                raise ValueError('Use la revisión de piloto.')
         super().save(*args, **kwargs)
 
     def transition_to(self, new_estado):
@@ -486,3 +526,96 @@ class RevisionInforme(models.Model):
             self.Estado.INVALIDADA: set(),
         }
         _transition_estado(self, new_estado, allowed)
+
+
+class _RegistroPiloto(models.Model):
+    empresa = models.ForeignKey(Empresa, on_delete=models.PROTECT)
+    fecha = models.DateTimeField(auto_now_add=True)
+    objects = TenantManager()
+
+    class Meta:
+        abstract = True
+
+    def save(self, *args, **kwargs):
+        servicio = kwargs.pop('_servicio', None)
+        if isinstance(self, (DictamenPiloto, PublicacionPiloto)) and servicio is not _PUBLICACION:
+            raise ValidationError('Use la revisión de piloto.')
+        if not self._state.adding or self.pk is not None:
+            raise ValidationError("Registro de piloto inmutable.")
+        for parent in self.padres:
+            _check_parent_empresa(self, parent)
+        self.clean()
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Registro de piloto inmutable.")
+
+
+class Piloto(_RegistroPiloto):
+    padres = ("version", "ejecucion")
+    version = models.ForeignKey(Version, on_delete=models.PROTECT)
+    ejecucion = models.OneToOneField(EjecucionAnalisis, on_delete=models.PROTECT, related_name="piloto")
+
+    def clean(self):
+        run = self.ejecucion
+        if (run.version_id != self.version_id or self.version.producto.empresa_id != self.empresa_id
+                or self.version.estado != Version.Estado.CONGELADA
+                or run.tipo != EjecucionAnalisis.Tipo.DIAGNOSTICO
+                or run.estado not in (run.Estado.PENDIENTE, run.Estado.EJECUTANDO)
+                or not (run.modelo_investigacion or "").strip()
+                or run.revisiones.exists() or run.aseveraciones.exists()):
+            raise ValidationError("Diagnóstico no apto para piloto.")
+
+
+class OperacionPiloto(_RegistroPiloto):
+    padres = ("piloto", "operacion")
+    piloto = models.ForeignKey(Piloto, on_delete=models.PROTECT, related_name="operaciones")
+    operacion = models.ForeignKey(Operacion, on_delete=models.PROTECT)
+    atomos = models.JSONField(blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=("piloto", "operacion"), name="operacion_piloto_unica",
+        )]
+
+    def clean(self):
+        if self.piloto.version_id != self.operacion.version_id:
+            raise ValidationError("Versión incompatible.")
+
+
+class DictamenPiloto(_RegistroPiloto):
+    class Estado(models.TextChoices):
+        PENDIENTE = "pendiente", "Pendiente"
+        APROBADA = "aprobada", "Aprobada"
+        EXCLUIDA = "excluida", "Excluida"
+
+    padres = ("revision", "aseveracion")
+    revision = models.ForeignKey(RevisionInforme, on_delete=models.PROTECT, related_name="dictamenes")
+    aseveracion = models.ForeignKey(Aseveracion, on_delete=models.PROTECT, related_name="dictamenes")
+    estado = models.CharField(max_length=12, choices=Estado.choices)
+    texto = models.TextField()
+    revisor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
+    motivo = models.TextField()
+
+    def clean(self):
+        if (self.revision.ejecucion_id != self.aseveracion.ejecucion_id
+                or not Piloto.objects.filter(empresa_id=self.empresa_id,
+                                              ejecucion_id=self.revision.ejecucion_id).exists()):
+            raise ValidationError("Dictamen fuera del piloto.")
+
+
+class PublicacionPiloto(_RegistroPiloto):
+    padres = ("piloto", "revision")
+    piloto = models.ForeignKey(Piloto, on_delete=models.PROTECT, related_name="publicaciones")
+    revision = models.OneToOneField(RevisionInforme, on_delete=models.PROTECT, related_name="publicacion")
+    numero = models.PositiveIntegerField()
+    snapshot = models.JSONField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=("piloto", "numero"), name="publicacion_piloto_unica",
+        )]
+
+    def clean(self):
+        if self.piloto.ejecucion_id != self.revision.ejecucion_id:
+            raise ValidationError("Revisión fuera del piloto.")

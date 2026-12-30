@@ -47,9 +47,8 @@ def _applicable_conditions(assertion):
 def _claim_blocks(ficha):
     """Build only the linked revision's non-discarded, inseparable claim blocks."""
     assertions = (
-        ficha.revision.ejecucion.aseveraciones.exclude(
-            certeza=Aseveracion.Certeza.DESCARTADA
-        )
+        ficha.revision.ejecucion.aseveraciones.filter(ejecucion__piloto__isnull=True)
+        .exclude(certeza=Aseveracion.Certeza.DESCARTADA)
         .select_related("operacion")
         .order_by("pk")
     )

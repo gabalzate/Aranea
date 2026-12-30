@@ -52,7 +52,7 @@ class BackfillAssertionsCommandTests(InformesFixtureTestCase):
             return ""
 
         with mock.patch(
-            "investigacion.resolver_pasaje", side_effect=fake_resolver
+            "informes.management.commands.respaldar_aseveraciones.resolver_pasaje", side_effect=fake_resolver
         ) as resolver:
             call_command(
                 "respaldar_aseveraciones",

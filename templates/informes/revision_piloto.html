@@ -1,0 +1,80 @@
+<style>
+  .piloto { overflow-wrap: anywhere; }
+  .piloto form { display: grid; gap: 1rem; margin-block: 1rem; }
+  .piloto input[type=checkbox] { width: auto; }
+  .piloto button { white-space: normal; min-height: 44px; height: auto; }
+</style>
+{% if copias %}
+  <nav class="inline-actions" aria-label="Publicaciones">
+    {% for pub in copias %}
+      <a href="{% url 'review_detail' pub.revision_id %}">Versión {{ pub.numero }}</a>
+    {% endfor %}
+  </nav>
+{% endif %}
+{% if copia %}
+  {% include "informes/copia_piloto.html" %}
+  {% if corregible %}
+    <form method="post" action="{% url 'revision_piloto' revision.pk 'corregir' %}">
+      {% csrf_token %}
+      <button>Iniciar corrección en otra versión</button>
+    </form>
+  {% endif %}
+{% else %}
+  <section class="piloto">
+    <h2>Revisión científica</h2>
+    {% for f in filas %}
+      <article class="claim-review">
+        <h3>Afirmación {{ forloop.counter }} · {{ f.estado }}</h3>
+        <p class="claim-review__text">{{ f.texto }}</p>
+        {% if f.decision %}<p>Motivo de la decisión: {{ f.decision.motivo }}</p>{% endif %}
+        <p>Certeza: {% if f.aseveracion.certeza == 'hipotesis' %}hipótesis{% else %}{{ f.aseveracion.certeza }}{% endif %}</p>
+        {% for h in f.hallazgos %}
+          <h4>{{ h.fuente.identificador }} · {{ h.fuente.version_fuente }}{% if h.fuente.ubicacion %} · {{ h.fuente.ubicacion }}{% endif %}</h4>
+          <p>Acceso: {% if h.fuente.acceso == "texto_completo" %}texto completo{% else %}{{ h.fuente.acceso }}{% endif %} · {{ h.fuente.pasaje|default:"Sin pasaje disponible" }}</p>
+          <p><strong>Respaldo: {% if h.respaldo == 'contradiccion' %}contradicción{% elif h.respaldo == 'extrapolacion' %}extrapolación{% else %}{{ h.respaldo }}{% endif %} ·
+            Aplicabilidad: {% if h.aplicabilidad == 'no_coincide' %}no coincide{% else %}{{ h.aplicabilidad }}{% endif %}</strong> — {{ h.motivo }}</p>
+          <p>Alimento: {{ h.alimento|default:"—" }} · Tratamiento: {{ h.tratamiento|default:"—" }} ·
+             Resultado: {{ h.resultado|default:"—" }} · Límites: {{ h.limites|default:"—" }}</p>
+        {% endfor %}
+        <h4>Propuesta auditada para la empresa</h4>
+        <p style="white-space:pre-wrap">{{ f.propuesta|default:"Sin propuesta admisible." }}</p>
+        {% if f.texto != f.texto_auditado %}
+          <p class="status-note">El cambio requiere una nueva auditoría. Excluye la afirmación
+            o restaura el texto auditado y vuelve a decidir: {{ f.texto_auditado }}</p>
+        {% endif %}
+        {% if revision.estado == "en_revision" %}
+          {% if f.admisible %}
+            <form method="post" action="{% url 'revision_piloto' revision.pk 'aprobar' %}">
+              {% include "informes/campos_piloto.html" with accion="aprobación" %}
+              <label><input type="checkbox" name="bibliografica" required> Confirmo la identidad de las citas</label>
+              <label><input type="checkbox" name="cientifica" required> Confirmo el respaldo científico y la aplicabilidad</label>
+              <button>Aprobar propuesta</button>
+            </form>
+          {% else %}
+            <p>No se puede aprobar esta afirmación.</p>
+          {% endif %}
+          <form method="post" action="{% url 'revision_piloto' revision.pk 'excluir' %}">
+            {% include "informes/campos_piloto.html" with accion="exclusión" %}
+            <button class="button--ghost">Excluir afirmación</button>
+          </form>
+          <details>
+            <summary>Editar e invalidar el dictamen</summary>
+            <form method="post" action="{% url 'revision_piloto' revision.pk 'editar' %}">
+              <label>Texto corregido<textarea name="texto" required>{{ f.texto }}</textarea></label>
+              {% include "informes/campos_piloto.html" with accion="edición" %}
+              <button>Guardar y dejar pendiente</button>
+            </form>
+          </details>
+        {% endif %}
+      </article>
+    {% endfor %}
+    {% if revision.estado == "en_revision" %}
+      <form class="panel" method="post" action="{% url 'revision_piloto' revision.pk 'publicar' %}">
+        {% csrf_token %}
+        <input type="hidden" name="version" value="{{ version }}">
+        <p>Decide todas las afirmaciones y aprueba al menos una antes de publicar.</p>
+        <button>Publicar versión</button>
+      </form>
+    {% endif %}
+  </section>
+{% endif %}

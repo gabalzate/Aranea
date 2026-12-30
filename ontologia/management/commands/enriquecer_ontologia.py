@@ -14,7 +14,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
 from cuentas.models import Empresa
-from informes.models import Aseveracion
+from informes.models import Aseveracion, Piloto
 from investigacion import (
     CitationClaim,
     CitationVerifier,
@@ -121,7 +121,7 @@ OPERATION_SPECS = (
 class Command(BaseCommand):
     help = (
         "Enriquece el acervo con evidencia de volátiles de limón y clasifica "
-        "el paso del caso Maní de limón."
+        "el paso del caso Maní de limón. Con piloto exige una cita histórica verificada."
     )
 
     def __init__(
@@ -555,6 +555,7 @@ class Command(BaseCommand):
             Aseveracion.objects.filter(
                 empresa=producto.empresa,
                 ejecucion__version__producto=producto,
+                ejecucion__piloto__isnull=True,
                 fuente_doi__iexact=LEMON_DOI,
                 verificacion=Aseveracion.Verificacion.VERIFIED,
                 texto__icontains="limoneno",
@@ -565,6 +566,11 @@ class Command(BaseCommand):
         )
         if claim is not None:
             return claim.fuente_titulo or LEMON_TITLE
+
+        if Piloto.objects.filter(empresa=producto.empresa, version__producto=producto).exists():
+            raise CommandError(
+                "El piloto no admite enriquecimiento sin una cita histórica verificada."
+            )
 
         research = self.research or run_research
         result = research(

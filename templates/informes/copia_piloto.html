@@ -1,0 +1,6 @@
+<section class="panel" style="overflow-wrap:anywhere">
+  <h2>Informe publicado · Versión {{ copia.numero }}</h2>
+  {% for conclusion in copia.snapshot %}
+    <p style="white-space:pre-wrap">{{ conclusion }}</p>
+  {% endfor %}
+</section>

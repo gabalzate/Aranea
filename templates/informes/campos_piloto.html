@@ -1,0 +1,4 @@
+{% csrf_token %}
+<input type="hidden" name="version" value="{{ f.version }}">
+<input type="hidden" name="aseveracion" value="{{ f.aseveracion_id|stringformat:'d' }}">
+<label>Motivo de la {{ accion }}<textarea name="motivo" required></textarea></label>

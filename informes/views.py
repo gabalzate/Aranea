@@ -18,6 +18,8 @@ from evidencia.models import FichaEvidencia
 from productos.models import Version
 from telemetria.seleccion import modelo_actual, seleccionar_modelo
 
+from . import publicacion, vistas_piloto
+from .privacidad import PilotBlocked
 from .forms import (
     AssertionEditForm,
     ReturnRevisionForm,
@@ -69,6 +71,10 @@ def execution_detail(request, pk):
         ),
         pk=pk,
     )
+    if vistas_piloto.es_piloto(ejecucion):
+        return render(request, "informes/execution_detail.html", {
+            "ejecucion": ejecucion, "piloto": True, "copias": vistas_piloto.copias(ejecucion),
+        })
     revision_publicada = (
         ejecucion.revisiones.filter(estado=RevisionInforme.Estado.PUBLICADA)
         .order_by("-fecha_decision", "-pk")
@@ -186,6 +192,8 @@ def review_detail(request, pk):
         ).prefetch_related("ejecucion__aseveraciones__ediciones__revisor"),
         pk=pk,
     )
+    if vistas_piloto.es_piloto(revision.ejecucion):
+        return vistas_piloto.detalle(request, revision)
     return render(
         request,
         "informes/review_detail.html",
@@ -198,8 +206,17 @@ def review_detail(request, pk):
     )
 
 
+@superuser_required
+@require_POST
+def revision_piloto(request, pk, accion):
+    return vistas_piloto.actuar(request, pk, accion)
+
+
 def _locked_revision(pk):
-    return get_object_or_404(RevisionInforme.objects.select_for_update(), pk=pk)
+    revision = get_object_or_404(RevisionInforme.objects.select_for_update(), pk=pk)
+    if vistas_piloto.es_piloto(revision.ejecucion):
+        raise PermissionDenied
+    return revision
 
 
 def _revision_detail_redirect(revision):
@@ -228,7 +245,15 @@ def _revision_assertion(revision, assertion_pk):
 @require_POST
 @transaction.atomic
 def review_start(request, pk):
-    revision = _locked_revision(pk)
+    revision = get_object_or_404(RevisionInforme, pk=pk)
+    if vistas_piloto.es_piloto(revision.ejecucion):
+        try:
+            publicacion.leer(request.user, pk)
+        except PilotBlocked:
+            raise PermissionDenied from None
+        revision.refresh_from_db()
+    else:
+        revision = _locked_revision(pk)
     try:
         revision.transition_to(RevisionInforme.Estado.EN_REVISION)
     except ValueError:

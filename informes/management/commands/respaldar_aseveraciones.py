@@ -9,7 +9,7 @@ from investigacion import resolver_pasaje
 
 
 class Command(BaseCommand):
-    help = "Incorpora pasajes de respaldo a aseveraciones bibliográficas."
+    help = "Incorpora pasajes de respaldo a aseveraciones bibliográficas fuera del piloto."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -19,7 +19,9 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        aseveraciones = Aseveracion.objects.filter(fuente_pasaje="").filter(
+        aseveraciones = Aseveracion.objects.filter(
+            fuente_pasaje="", ejecucion__piloto__isnull=True
+        ).filter(
             ~Q(fuente_doi="") | ~Q(fuente_titulo="")
         )
         if options["empresa"] is not None:
