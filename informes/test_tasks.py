@@ -32,6 +32,30 @@ class DiagnosisRequestQueueTests(InMemoryQueueTestCase):
         self.client.force_login(self.user_a)
         self.url = reverse("solicitar_diagnostico", args=[self.version_a.pk])
 
+    def test_pilot_request_only_defers_pending(self):
+        pair = (self.version_a.empresa_id, self.version_a.pk)
+        with self.settings(PILOTO_DIAGNOSTICOS=(pair,)), mock.patch(
+            "informes.pipeline.modelo_actual", return_value="fijo"
+        ):
+            self.client.post(self.url)
+        run = EjecucionAnalisis.objects.get()
+        self.assertEqual([job["args"] for job in self.connector.jobs.values()],
+                         [{"ejecucion_id": run.pk, "solo_pendiente": True}])
+
+    def test_pilot_blank_model_rejects_request_without_fallback(self):
+        pair = (self.version_a.empresa_id, self.version_a.pk)
+        estado = self.version_a.estado
+        with self.settings(PILOTO_DIAGNOSTICOS=(pair,)), mock.patch(
+            "informes.pipeline.modelo_actual", return_value=" "
+        ):
+            response = self.client.post(self.url)
+        self.assertRedirects(response, reverse("version_detail", args=[self.version_a.producto_id]),
+                             fetch_redirect_response=False)
+        self.version_a.refresh_from_db()
+        self.assertEqual(self.version_a.estado, estado)
+        self.assertFalse(EjecucionAnalisis.objects.exists())
+        self.assertFalse(self.connector.jobs)
+
     def test_request_defers_research_and_returns_a_pending_execution(self):
         with mock.patch("informes.pipeline.run_research") as research:
             response = self.client.post(self.url)

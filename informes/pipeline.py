@@ -2,6 +2,7 @@
 
 from collections.abc import Callable
 
+from django.conf import settings
 from django.db import transaction
 
 from investigacion import (
@@ -23,7 +24,7 @@ from telemetria.models import ResolucionElemento
 from telemetria.seleccion import modelo_actual
 from telemetria.services import registrar_resolucion_elemento
 
-from .models import Aseveracion, EjecucionAnalisis, RevisionInforme
+from .models import Aseveracion, EjecucionAnalisis, Piloto, RevisionInforme
 from .ontology import capturar_version_ontologia
 from .reutilizacion import capturar_dependencias
 
@@ -58,7 +59,7 @@ def solicitar_diagnostico(
         elif frozen_version.estado != Version.Estado.CONGELADA:
             raise ValueError("Only a draft or frozen version can be diagnosed.")
 
-        return EjecucionAnalisis.objects.create(
+        ejecucion = EjecucionAnalisis.objects.create(
             empresa=frozen_version.empresa,
             version=frozen_version,
             tipo=EjecucionAnalisis.Tipo.DIAGNOSTICO,
@@ -66,6 +67,16 @@ def solicitar_diagnostico(
             origen=origen,
             modelo_investigacion=modelo_actual(),
         )
+        permisos = getattr(settings, 'PILOTO_DIAGNOSTICOS', ())
+        if isinstance(permisos, (tuple, list, set, frozenset)) and any(
+            type(par) is tuple and par == (ejecucion.empresa_id, frozen_version.pk)
+            and all(type(valor) is int for valor in par) for par in permisos
+        ):
+            if not (ejecucion.modelo_investigacion or '').strip():
+                raise ValueError('Diagnóstico no apto para piloto.')
+            Piloto.objects.create(empresa=frozen_version.empresa, version=frozen_version,
+                                  ejecucion=ejecucion)
+        return ejecucion
 
 
 def _operation_text(operacion: Operacion) -> str:
@@ -239,18 +250,39 @@ def _record_operation_resolution(
     )
 
 
+def _iniciar_diagnostico(ejecucion):
+    ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
+    capturar_version_ontologia(ejecucion)
+    ejecucion.intentos += 1
+    ejecucion.save(update_fields=["intentos"])
+
+
 def ejecutar_diagnostico(
     ejecucion: EjecucionAnalisis,
     *,
     research: Research | None = None,
     resolution_classifier: ResolutionClassifier | None = None,
+    proveedores_piloto=None,
 ) -> RevisionInforme:
     """Research operations, persist claims, telemetry, and queue DatosCol review."""
+    if Piloto.objects.filter(ejecucion_id=ejecucion.pk).exists():
+        from .motor_piloto import ejecutar
+
+        with transaction.atomic():
+            esperado = (ejecucion.estado, ejecucion.intentos)
+            ejecucion.refresh_from_db(from_queryset=EjecucionAnalisis.objects.select_for_update().filter(
+                empresa_id=ejecucion.empresa_id, version_id=ejecucion.version_id,
+                tipo=EjecucionAnalisis.Tipo.DIAGNOSTICO,
+            ))
+            if esperado != (ejecucion.estado, ejecucion.intentos):
+                raise ValueError('Diagnóstico desactualizado.')
+            _iniciar_diagnostico(ejecucion)
+        return ejecutar(ejecucion, proveedores=proveedores_piloto, legado=research is not None)
+
+    if proveedores_piloto is not None:
+        raise ValueError('Diagnóstico sin marca de piloto.')
     resolution_classifier = resolution_classifier or _default_resolution_classifier
-    ejecucion.transition_to(EjecucionAnalisis.Estado.EJECUTANDO)
-    capturar_version_ontologia(ejecucion)
-    ejecucion.intentos += 1
-    ejecucion.save(update_fields=["intentos"])
+    _iniciar_diagnostico(ejecucion)
     consumo = ConsumoIntento(ejecucion)
     step = "preparing research"
     try:

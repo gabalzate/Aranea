@@ -1,53 +1,64 @@
 # ARANEA · Guía de revisión de principio a fin
 
-**Para la verificación manual del responsable · 28 de diciembre de 2026**
-
-Esta guía recorre la plataforma completa con los dos roles y los dos casos ya
-cargados. Sirve para revisar a mano, antes de producción, que el flujo se
-sostiene y que el criterio de evidencia se cumple.
+Usa un entorno aislado con una empresa ficticia, otra para probar el aislamiento, una cuenta de cliente y una cuenta de revisión con los permisos correspondientes. No uses datos reales ni inicies procesos con proveedores de pago sin autorización.
 
 ## 1. Acceso y roles
 
-Servidor de desarrollo: **http://127.0.0.1:8000**
+Prepara un producto de prueba con una versión congelada y otro en borrador. El cliente solo debe ver sus productos. El superusuario puede revisar estados de las empresas desde Administración, sin abrir fórmulas desde Seguimiento. Sustituye los identificadores de las rutas por los del entorno de prueba.
 
-| Rol | Usuario | Empresa | Para qué |
-| --- | --- | --- | --- |
-| Dueño del producto | `User1Test1` | Test1 | Cargar fórmula/proceso, solicitar análisis, ver el diagnóstico publicado y la ficha |
-| DatosCol (revisor) | `admin` | DatosCol | Revisar y publicar informes, gestionar la ontología, ver la cola y el grafo |
+## 2. Como dueño del producto
 
-> Por aislamiento, `admin` (DatosCol) **no ve** los productos de Test1. Para ver
-> el kéfir o el maní como dueño, entra con `User1Test1`. Las contraseñas son las
-> que definiste; si no las recuerdas, `DJANGO_DEBUG=true uv run python manage.py changepassword <usuario>`.
+- [ ] **Inicio** — http://127.0.0.1:8000/ · al iniciar sesión o volver al inicio, entras directamente en Productos. Comprueba el nombre de la empresa y las categorías.
+- [ ] **Portafolio** — http://127.0.0.1:8000/productos/ · solo los productos de tu empresa.
+- [ ] **Nuevo producto** — indica solo el nombre y la categoría. En **Editar producto** puedes añadir un objetivo comercial o dejarlo en blanco.
+- [ ] **Fórmula y proceso en borrador** — abre el expediente de un producto en borrador. Añade un ingrediente y describe una acción con tus palabras. Pulsa **+ Añadir paso**, repite y comprueba el orden. Cada paso guardado muestra una idea orientativa generada por reglas locales, no una recomendación científica validada. Prueba también a reordenar los pasos y a editar su descripción.
+- [ ] **Tipo de operación** — el tipo es el nombre corto de la acción. Con «Horneado» en el catálogo, escribe «Horneo el pan» y añade el paso sin rellenar el tipo. Verifica que la sugerencia no se guarde sola. Pulsa **Confirmar tipo** o **Elegir otro tipo**. Si no hay una coincidencia clara, escribe tu propio tipo o deja el paso sin clasificar.
+- [ ] **Versión congelada** — http://127.0.0.1:8000/productos/<id>/ · comprueba en solo lectura los ingredientes con cantidades, pasos en orden, marcas de maquila y parámetros faltantes.
+- [ ] **Solicitar análisis** — congela la versión y pone su diagnóstico en espera. Para que avance debe estar activo el [procesador de investigación](worker.md).
+- [ ] **Estado del análisis** — http://127.0.0.1:8000/informes/ejecuciones/<id>/ · «Estado del análisis»; las afirmaciones aparecen solo cuando el equipo revisor publica.
+- [ ] **Comparar versiones** — http://127.0.0.1:8000/productos/<id>/comparar/ · diferencias de ingredientes/pasos e historial de revisiones.
 
-Casos cargados: **Kafir** (kéfir, producto 1) y **Maní de limón** (producto 10),
-ambos de Test1. El maní ya tiene el flujo completo y una ficha aprobada.
+## 3. Como superusuario: revisión y publicación
 
-## 2. Como dueño del producto (User1Test1)
+En http://127.0.0.1:8000/ entra en **Administración**. No necesitas crear productos propios.
 
-- [ ] **Inicio** — http://127.0.0.1:8000/ · saludo con el nombre de la empresa, estética oscura con menta y titular en serif.
-- [ ] **Portafolio** — http://127.0.0.1:8000/productos/ · solo los productos de Test1 (Kafir y Maní de limón).
-- [ ] **Fórmula y proceso** — http://127.0.0.1:8000/productos/10/ · ingredientes con cantidades, pasos en orden, marcas de maquila y parámetros faltantes. La versión congelada se ve en solo lectura.
-- [ ] **Solicitar análisis** — botón en la página del borrador (crea la ejecución; la investigación se corre con el comando `diagnosticar`).
-- [ ] **Estado del análisis** — http://127.0.0.1:8000/informes/ejecuciones/26/ · «Estado del análisis»; las afirmaciones aparecen solo cuando DatosCol publica.
-- [ ] **Comparar versiones** — http://127.0.0.1:8000/productos/10/comparar/ · diferencias de ingredientes/pasos e historial de revisiones.
+- [ ] **Motor de investigación** — si está detenido, **Iniciar motor de investigación** procesa la cola pendiente y los envíos futuros de todas las empresas. También aparece en **Revisión de informes**. Pulsa el botón solo si quieres iniciar investigaciones reales que pueden consumir créditos. [Estados y configuración](worker.md).
 
-## 3. Como DatosCol (admin): revisión y publicación
+- [ ] **Seguimiento de productos** — http://127.0.0.1:8000/informes/productos/ · al registrarse, un producto aparece en borrador, con diagnóstico no solicitado. Comprueba la última versión y su diagnóstico. Una solicitud pendiente no es todavía un informe.
 
-- [ ] **Cola de revisión** — http://127.0.0.1:8000/informes/revisiones/ · revisiones en cola/en revisión.
-- [ ] **Revisión del maní** — http://127.0.0.1:8000/informes/revisiones/24/ · cada afirmación con procedencia, certeza, fuente (DOI), pasaje y las tres capas (bibliográfica/estructural/mecanística).
+- [ ] **Cola de revisión** — http://127.0.0.1:8000/informes/revisiones/ · abre solo los informes en cola o en revisión.
+- [ ] **Solicitudes en espera** — debajo de la cola, comprueba la empresa, el producto y la versión enviada (por ejemplo, **Producto de prueba · v1**). «Pendiente» significa que el diagnóstico aún no empezó; «Ejecutando», que está en curso. Espera a que el informe aparezca en la cola para abrirlo. Si el dueño crea un borrador v2, Seguimiento muestra v2 y la solicitud de v1 sigue aquí hasta que termine el diagnóstico.
+- [ ] **Revisión del producto** — http://127.0.0.1:8000/informes/revisiones/<id>/ · cada afirmación con procedencia, certeza, fuente (DOI), pasaje y las tres capas (bibliográfica/estructural/mecanística).
 - [ ] **Comprobar la evidencia** — que el pasaje de la fuente respalda la afirmación; la cita está verificada contra Crossref/PubMed.
 - [ ] **Acciones** — marcar capa, corregir texto (con motivo, queda auditoría), devolver (con motivo) o publicar (registra revisor y fecha).
 - [ ] **Aislamiento** — un usuario de otra empresa no puede abrir estas URLs (404/403).
 
-## 4. El ciclo científico (maní de limón)
+### Modelo y consumo (solo superusuarios)
 
-Ya corrido; revisa los resultados:
+En **Administración → Modelo y consumo**, selecciona un modelo registrado o escribe un ID nuevo compatible con NaN. Guarda y comprueba el modelo actual. ARANEA valida el formato sin consultar al proveedor. El cambio afecta a todas las empresas, solo para solicitudes nuevas de diagnóstico y mejoras.
 
-- [ ] **Composición** — revisión 26 (publicada). A nivel de compuestos: limoneno 0.270 g, citral 0.036 g (calculada/probable, con la cadena de estimaciones visible).
-- [ ] **Mejoras** — revisión 27 (publicada), 6 opciones ordenadas por pertinencia.
-- [ ] **Atributos** — revisión 28 (publicada), 3 candidatos con su vía de evidencia.
-- [ ] **Decisión** — registrada con la regla de rango.
-- [ ] **Ficha de evidencia** — PDF aprobado: http://127.0.0.1:8000/evidencia/fichas/5/descargar/ · cada bloque con procedencia + certeza + condiciones, leyendas fijas y sello de versión/revisión/fecha. (Copia local: `/tmp/mani-ficha.pdf`.)
+Abre el detalle de un producto para comprobar el modelo asignado a cada ejecución anterior. Los totales incluyen reintentos y todas las versiones, sin tiempo de cola ni revisión. «—» indica falta de medición; los datos parciales solo suman lo conocido. Los costes de API se separan por moneda y tipo. La estimación provisional de ARANEA (0,01 COP por token de entrada y 0,03 COP por token de salida) no es una factura.
+
+### Revisión del piloto científico (solo superusuarios)
+
+1. Abre la revisión desde la cola e inicia la revisión. Contrasta cada pasaje,
+   su nivel de acceso, las objeciones y los límites con la propuesta exacta.
+2. Confirma por separado la identidad de las citas y el respaldo científico.
+   Justifica cada aprobación o exclusión. Editar deja la decisión pendiente:
+   restaura el texto auditado y vuelve a decidir, o excluye la afirmación.
+   Un texto diferente requiere otra auditoría fuera de esta pantalla.
+3. Publica solo cuando ya no queden pendientes y haya alguna aprobación.
+   Si la página quedó desactualizada, recárgala antes de volver a decidir.
+4. Conserva el enlace de la revisión publicada. Desde allí puedes iniciar una
+   corrección: vuelve a decidir todas las afirmaciones en la nueva revisión.
+   La empresa sigue viendo la copia anterior en el diagnóstico hasta la nueva
+   publicación y puede desplegar versiones anteriores después.
+
+## 4. El ciclo científico
+
+- [ ] Revisar la composición, la procedencia y las estimaciones de cada compuesto.
+- [ ] Verificar las mejoras y los atributos con sus respectivas vías de evidencia.
+- [ ] Comprobar que la decisión tiene una regla registrada y que la ficha PDF conserva certeza, condiciones, leyendas y versión.
 
 ## 5. Ontología (admin)
 
@@ -59,13 +70,13 @@ Ya corrido; revisa los resultados:
 ## 6. Comandos de operación (terminal)
 
 ```sh
-cd /home/jitter/Documents/ARANEA
-DJANGO_DEBUG=true uv run python manage.py diagnosticar <producto> --empresa Test1   # investigación real
-DJANGO_DEBUG=true uv run python manage.py componer <producto> --empresa Test1       # composición
-DJANGO_DEBUG=true uv run python manage.py mejorar <producto> --empresa Test1        # mejoras
-DJANGO_DEBUG=true uv run python manage.py atributos <producto> --empresa Test1      # atributos
-DJANGO_DEBUG=true uv run python manage.py decidir <producto> --empresa Test1 --tipo <cribado|ensayo|no_invertir> --regla "..."
-DJANGO_DEBUG=true uv run python manage.py enriquecer_ontologia                      # compuestos/transformaciones del maní
+# Desde la raíz del proyecto
+DJANGO_DEBUG=true uv run python manage.py diagnosticar <producto> --empresa <empresa>   # investigación real
+DJANGO_DEBUG=true uv run python manage.py componer <producto> --empresa <empresa>       # composición
+DJANGO_DEBUG=true uv run python manage.py mejorar <producto> --empresa <empresa>        # mejoras
+DJANGO_DEBUG=true uv run python manage.py atributos <producto> --empresa <empresa>      # atributos
+DJANGO_DEBUG=true uv run python manage.py decidir <producto> --empresa <empresa> --tipo <cribado|ensayo|no_invertir> --regla "..."
+DJANGO_DEBUG=true uv run python manage.py enriquecer_ontologia                      # compuestos/transformaciones del caso de ejemplo
 DJANGO_DEBUG=true uv run python manage.py regenerar_embeddings                      # vectores de la ontología
 DJANGO_DEBUG=true uv run python manage.py exportar_ontologia --format turtle --out ontologia.ttl
 DJANGO_DEBUG=true uv run python manage.py aceptacion                                # aceptación 7/7 (revierte sus datos)
@@ -74,7 +85,7 @@ DJANGO_DEBUG=true uv run python manage.py aceptacion                            
 ## 7. Checklist de aceptación (lo que debe sostenerse)
 
 - [ ] Una empresa no ve ni altera datos de otra (productos, ejecuciones, afirmaciones, fichas).
-- [ ] Nada se publica sin revisión de DatosCol; la publicación registra quién y cuándo.
+- [ ] Nada se publica sin revisión humana; la publicación registra quién y cuándo.
 - [ ] Cada afirmación tiene procedencia y certeza; una cita no verificada no se acepta.
 - [ ] Una investigación fallida se reanuda desde el último paso válido.
 - [ ] Una invalidación posterior bloquea la descarga de la ficha.
@@ -85,11 +96,10 @@ DJANGO_DEBUG=true uv run python manage.py aceptacion                            
 ## 8. Pruebas automatizadas
 
 ```sh
-uv run python manage.py test --noinput        # 445 pruebas
+uv run python manage.py test --noinput
 uv run python -m unittest discover -s investigacion -t .   # paquete de investigación
 ```
 
-## 9. Pendiente antes de producción
+## 9. Antes de producción
 
-Wompi (cobro), correo transaccional, servidor Hetzner, worker asíncrono
-(Procrastinate), conexión de Metabase, y la revisión nativa de código por corte.
+Revisar permisos, configuración de servicios y privacidad. Para el [piloto científico](motor-piloto.md) aplicar primero el [plan de validación](plan-rigor-cientifico.md). Una prueba en sombra no autoriza publicar.

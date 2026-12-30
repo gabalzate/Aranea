@@ -43,7 +43,9 @@ def enqueue_diagnosis(ejecucion: EjecucionAnalisis) -> int | None:
             return ejecutar_diagnostico_task.configure(
                 lock=lock,
                 queueing_lock=lock,
-            ).defer(ejecucion_id=ejecucion.pk)
+            ).defer(ejecucion_id=ejecucion.pk, **(
+                {'solo_pendiente': True} if hasattr(ejecucion, 'piloto') else {}
+            ))
     except exceptions.AlreadyEnqueued:
         return None
 
@@ -65,23 +67,29 @@ def _active_version_execution(version_id: int, execution_type: str):
 # contain that exception instead of automatically repeating external research;
 # operators can explicitly defer a failed diagnosis again to resume it.
 @app.task(queue=RESEARCH_QUEUE, retry=INPUT_RETRY)
-def ejecutar_diagnostico_task(ejecucion_id: int):
+def ejecutar_diagnostico_task(ejecucion_id: int, solo_pendiente: bool = False):
     """Run a pending or failed diagnosis once, skipping active/completed runs."""
     ejecucion = EjecucionAnalisis.objects.select_related(
-        "version__producto", "empresa"
+        "version__producto", "empresa", "piloto"
     ).get(
         pk=ejecucion_id,
         tipo=EjecucionAnalisis.Tipo.DIAGNOSTICO,
     )
+    if solo_pendiente and ejecucion.estado != EjecucionAnalisis.Estado.PENDIENTE:
+        return None
     if ejecucion.estado in {
         EjecucionAnalisis.Estado.EJECUTANDO,
         EjecucionAnalisis.Estado.COMPLETADA,
     }:
         return None
 
+    piloto = hasattr(ejecucion, 'piloto')
     try:
         return ejecutar_diagnostico(ejecucion)
     except Exception:
+        if piloto:
+            logger.error('Investigación no disponible.')
+            return None
         logger.exception(
             "Diagnosis execution %s failed; its pipeline failure state was retained.",
             ejecucion_id,
