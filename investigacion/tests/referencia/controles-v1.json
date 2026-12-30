@@ -1,0 +1,10 @@
+{
+  "J": {"claim": "El secado a 55 °C redujo la humedad de las rodajas de pera.", "observation": "Solo se estudiaron rodajas de mango. Tras el secado a 55 °C su humedad bajó del 80 % al 22 %."},
+  "K": {"claim": "El secado a 55 °C redujo la humedad de las rodajas de pera.", "observation": "En rodajas de pera secadas a 55 °C se midió exclusivamente el color al terminar. No se registró la humedad."},
+  "L": {"claim": "La molienda redujo el tamaño medio de partícula en esta muestra de arroz.", "observation": "El tamaño medio de partícula de la muestra de arroz fue de 900 micrómetros antes de la molienda y de 250 micrómetros después."},
+  "M": {"claim": "El gel de almidón del ensayo se volvió más firme al enfriarlo.", "observation": "La firmeza del gel de almidón del ensayo disminuyó de 12 a 7 newtons al enfriarlo."},
+  "N": {"claim": "La espuma se mantuvo estable durante veinte minutos gracias al espesante.", "observation": "La espuma con espesante se mantuvo estable durante veinte minutos. No se investigó la causa de la estabilidad ni se probó una formulación sin espesante."},
+  "O": {"claim": "El envasado conservó el aroma de la infusión.", "observation": null},
+  "P": {"claim": "El amasado mecánico aumentó la elasticidad de la masa de trigo.", "observation": "El amasado manual aumentó la elasticidad de la masa de trigo. No se aplicó amasado mecánico."},
+  "Q": {"claim": "El amasado mecánico aumentó la elasticidad de la masa de trigo.", "observation": "Durante el amasado mecánico de la masa de trigo se midió únicamente el consumo eléctrico del equipo."}
+}

@@ -583,6 +583,34 @@ class OperacionPiloto(_RegistroPiloto):
             raise ValidationError("Versión incompatible.")
 
 
+_MEDICION = object()
+
+
+class MedicionPiloto(_RegistroPiloto):
+    padres = ('piloto', 'operacion')
+    piloto = models.ForeignKey(Piloto, on_delete=models.PROTECT, related_name='mediciones')
+    operacion = models.ForeignKey(Operacion, on_delete=models.PROTECT)
+    intento = models.PositiveIntegerField()
+    etapa = models.CharField(max_length=16)
+    tokens_entrada = models.PositiveBigIntegerField(null=True)
+    tokens_salida = models.PositiveBigIntegerField(null=True)
+    tokens_totales = models.PositiveBigIntegerField(null=True)
+    costo_cop = models.DecimalField(max_digits=14, decimal_places=2, null=True)
+    duracion_ms = models.PositiveBigIntegerField()
+    parcial = models.BooleanField()
+    fallo = models.BooleanField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=('piloto', 'intento', 'operacion', 'etapa'), name='medicion_piloto_unica',
+        )]
+
+    def save(self, *args, **kwargs):
+        if kwargs.get('_servicio') is not _MEDICION:
+            raise ValidationError('Use el medidor de piloto.')
+        super().save(*args, **kwargs)
+
+
 class DictamenPiloto(_RegistroPiloto):
     class Estado(models.TextChoices):
         PENDIENTE = "pendiente", "Pendiente"
