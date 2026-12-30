@@ -5,6 +5,7 @@ from django.urls import path
 from . import views
 
 urlpatterns = [
+    path("productos/", views.producto_seguimiento, name="producto_seguimiento"),
     path(
         "versiones/<int:pk>/solicitar/",
         views.request_diagnosis,

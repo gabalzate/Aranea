@@ -23,11 +23,23 @@
         <p class="record-meta">Versión borrador {{ version.numero }} del {{ version.fecha }}</p>
       {% else %}
         <p class="record-meta">Versión {{ version.numero }} del {{ version.fecha }}</p>
-        <p><strong>Versión congelada para análisis</strong>. Solo lectura.</p>
+        {% if historica %}
+          <p><strong>Historial · {{ version.get_estado_display }}</strong>. Solo lectura.</p>
+        {% elif version.estado == "congelada" %}
+          <p><strong>Versión congelada para análisis</strong>. Solo lectura.</p>
+          <p>Se creará un nuevo borrador editable. Esta versión y sus análisis se conservarán.</p>
+          {% include 'productos/_modificar_version.html' %}
+        {% else %}
+          <p>Versión archivada. Solo lectura.</p>
+        {% endif %}
       {% endif %}
       <p class="actions draft-actions">
         <a class="button button--ghost" href="{% url 'producto_expediente' producto.pk %}">Expediente</a>
-        <a class="button button--ghost" href="{% url 'producto_edit' producto.pk %}">Editar producto</a>
+        {% if historica %}
+          <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Volver a la versión actual</a>
+        {% else %}
+          <a class="button button--ghost" href="{% url 'producto_edit' producto.pk %}">Editar producto</a>
+        {% endif %}
         {% if can_compare %}
           <a class="button button--ghost" href="{% url 'version_compare' producto.pk %}">Comparar versiones</a>
         {% endif %}
@@ -35,6 +47,20 @@
           <a class="button button--ghost" href="{% url 'ficha_evidencia_download' ficha.pk %}">Ver ficha de evidencia · Revisión #{{ ficha.revision_id }}</a>
         {% endfor %}
       </p>
+      {% if can_compare %}
+        <nav class="inline-actions" aria-label="Historial de versiones">
+          <strong>Historial de versiones</strong>
+          {% for item in versiones %}
+            {% if item == version %}
+              <span aria-current="page">v{{ item.numero }}</span>
+            {% elif forloop.first %}
+              <a href="{% url 'version_detail' producto.pk %}">v{{ item.numero }} · actual</a>
+            {% else %}
+              <a href="{% url 'version_historial' producto.pk item.pk %}">v{{ item.numero }} · {{ item.fecha }}</a>
+            {% endif %}
+          {% endfor %}
+        </nav>
+      {% endif %}
     </div>
   </header>
 
@@ -96,11 +122,28 @@
       <h2>Pasos del proceso</h2>
       <span class="section-index">// 02 · OPERACIONES</span>
     </div>
-    {% for operacion, parametro_form, pendiente, idea in pasos %}
+    {% for operacion, parametro_form, pendiente, idea, oferta in pasos %}
       <div class="operacion">
-        <h3>Paso {{ operacion.orden }}: {% if operacion.tipo %}{{ operacion.tipo }}{% else %}<em>Sin clasificar: ARANEA propondrá el tipo</em>{% endif %}</h3>
+        <h3>Paso {{ operacion.orden }}: {% if operacion.tipo %}{{ operacion.tipo }}{% else %}<em>Sin clasificar</em>{% endif %}</h3>
         {% if operacion.descripcion %}
           <p class="descripcion">{{ operacion.descripcion|linebreaksbr }}</p>
+        {% endif %}
+        {% if editable and not operacion.tipo %}
+          <div class="inline-actions record-list__actions">
+            {% if oferta %}
+              <strong class="tipo-sugerido" tabindex="-1">Tipo sugerido: {{ oferta.nombre }}</strong>
+              {% url 'operacion_confirmar_tipo' operacion.pk as confirmar %}
+              <form method="post" action="{{ confirmar }}" hx-post="{{ confirmar }}"
+                    hx-target="#draft" hx-swap="outerHTML">
+                {% csrf_token %}
+                <input type="hidden" name="oferta" value="{{ oferta.token }}">
+                <button class="button--small" type="submit">Confirmar tipo</button>
+              </form>
+            {% else %}
+              <span class="record-meta">Sin sugerencia clara.</span>
+            {% endif %}
+            <a href="{% url 'operacion_edit' operacion.pk %}">{% if oferta %}Elegir otro tipo{% else %}Elegir tipo{% endif %}</a>
+          </div>
         {% endif %}
         <p class="idea"><strong>Idea local no validada</strong> {{ idea }}</p>
         <p class="operation-meta">
@@ -178,10 +221,13 @@
         </label>
         {{ operacion_form.descripcion.errors }}
         {{ operacion_form.descripcion }}
+        <div class="tipo-paso">
+          {{ operacion_form.tipo.as_field_group }}
+          {% include "productos/_tipo.html" %}
+        </div>
         <button type="submit">+ Añadir paso</button>
         <details{% if operacion_form.errors %} open{% endif %}>
-          <summary>Tipo, maquila y datos aproximados</summary>
-          {{ operacion_form.tipo.as_field_group }}
+          <summary>Maquila y datos aproximados</summary>
           {{ operacion_form.ejecutada_por_tercero.as_field_group }}
           {{ operacion_form.datos_aproximados.as_field_group }}
         </details>
@@ -190,7 +236,7 @@
   </section>
   </div>
 
-  {% with ejecucion=version.ejecuciones_analisis.last %}
+  {% with ejecucion=diagnostico %}
     <section class="panel" id="diagnostico">
       <div class="section-heading">
         <h2>Diagnóstico</h2>

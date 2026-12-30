@@ -757,6 +757,18 @@ textarea:hover {
   letter-spacing: normal;
 }
 
+.tipo-paso {
+  margin-bottom: 16px;
+}
+
+.tipo-paso input {
+  margin-top: 8px;
+}
+
+.operacion strong {
+  overflow-wrap: anywhere;
+}
+
 #nuevo-paso textarea {
   display: block;
   margin: 12px 0;

@@ -19,11 +19,12 @@ from datetime import date
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Max
+from django.db.models import Count, Max, Prefetch
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.views.decorators.http import require_POST
+from django.utils.crypto import constant_time_compare
+from django.views.decorators.http import require_GET, require_POST
 
 from atributos.models import AtributoCandidato
 from composicion.models import OpcionMejora
@@ -38,6 +39,8 @@ from productos.forms import (
 )
 from productos.models import Ingrediente, Operacion, Parametro, Producto, Version
 from productos.orientacion import idea_para_paso
+from productos.tipos import catalogo, sugerencia
+from productos.versiones import crear_borrador
 
 
 #: Shown as an error message when a form is rejected (spec S7): the data
@@ -45,7 +48,7 @@ from productos.orientacion import idea_para_paso
 _NOT_SAVED = "Los datos no se guardaron: revisa los errores del formulario."
 
 #: Shown in place of an empty step type in confirmation messages (spec
-#: S10): the owner may leave the type empty and ARANEA proposes it later.
+#: S10): the owner may leave the type empty without accepting a suggestion.
 _SIN_CLASIFICAR = "Sin clasificar"
 
 #: Shown when a formula/process mutation targets a non-draft version.
@@ -95,33 +98,50 @@ def _render_draft(
     ingrediente_form=None,
     operacion_form=None,
     parametro_forms=None,
+    *,
+    historica=None,
 ):
     """Render the draft page, with any invalid form bound to its errors.
 
     HTMX requests (the draft page's mutation forms) receive the #draft
     fragment only; plain requests receive the full page.
     """
-    version = _current_version(producto)
-    ingredientes = version.ingredientes.order_by("pk")
+    version = historica or _current_version(producto)
+    ingredientes = Ingrediente.objects.for_user(request.user).filter(version=version).order_by("pk")
+    editable = historica is None and version.estado == Version.Estado.BORRADOR
+    versiones = Version.objects.for_user(request.user).filter(producto=producto).order_by("-numero")
+    tipos = catalogo() if editable else []
     pasos = []
-    for operacion in version.operaciones.order_by("orden", "pk"):
+    operaciones = (
+        Operacion.objects.for_user(request.user)
+        .filter(version=version)
+        .order_by("orden", "pk")
+        .prefetch_related(Prefetch("parametros", Parametro.objects.for_user(request.user).order_by("pk")))
+    )
+    for operacion in operaciones:
         form = (parametro_forms or {}).get(operacion.pk) or ParametroForm()
         form.auto_id = f"parametro_{operacion.pk}_%s"
         pendiente = operacion.ejecutada_por_tercero and (
-            operacion.parametros.filter(faltante=True).exists()
+            any(p.faltante for p in operacion.parametros.all())
         )
         idea = idea_para_paso(operacion, ingredientes)
-        pasos.append((operacion, form, pendiente, idea))
+        oferta = sugerencia(operacion, tipos) if editable else None
+        pasos.append((operacion, form, pendiente, idea, oferta))
     is_fragment = request.headers.get("HX-Request") == "true"
     context = {
         "producto": producto,
         "version": version,
-        "fichas_aprobadas": _approved_fichas(request.user, producto),
-        "editable": version.estado == Version.Estado.BORRADOR,
-        "can_compare": Version.objects.for_user(request.user)
-        .filter(producto=producto)
-        .count()
-        >= 2,
+        "fichas_aprobadas": _approved_fichas(request.user, producto).filter(
+            revision__ejecucion__version=version
+        ),
+        "historica": historica,
+        "versiones": versiones,
+        "diagnostico": _latest_execution_for(
+            request.user, version, EjecucionAnalisis.Tipo.DIAGNOSTICO
+        ),
+        "editable": editable,
+        "tipos": tipos,
+        "can_compare": len(versiones) >= 2,
         "ingredientes": ingredientes,
         "pasos": pasos,
         "ingrediente_form": ingrediente_form or IngredienteForm(),
@@ -223,6 +243,35 @@ def version_detail(request, pk):
     return _render_draft(request, producto)
 
 
+@login_required
+@require_POST
+def version_modificar(request, pk, version_pk):
+    with transaction.atomic():
+        # Serialize even when a second submission arrives after a new freeze.
+        producto = get_object_or_404(
+            Producto.objects.for_user(request.user).select_for_update(), pk=pk
+        )
+        origen = get_object_or_404(
+            Version.objects.for_user(request.user), producto=producto, pk=version_pk
+        )
+        if origen == _current_version(producto) and origen.estado == Version.Estado.CONGELADA:
+            nueva = crear_borrador(origen)
+            messages.success(request, f"Borrador v{nueva.numero} creado a partir de v{origen.numero}.")
+        else:
+            messages.info(request, "No se creó otro borrador. Estás viendo la versión actual.")
+    return redirect("version_detail", pk=pk)
+
+
+@login_required
+@require_GET
+def version_historial(request, pk, version_pk):
+    producto = get_object_or_404(Producto.objects.for_user(request.user), pk=pk)
+    version = get_object_or_404(
+        Version.objects.for_user(request.user), producto=producto, pk=version_pk
+    )
+    return _render_draft(request, producto, historica=version)
+
+
 def _published_revision_for(user, version, tipo):
     """Latest published revision of one analysis type for the version."""
     return (
@@ -272,7 +321,9 @@ def producto_expediente(request, pk):
     mejoras_ejecucion = _latest_execution_for(
         request.user, version, EjecucionAnalisis.Tipo.MEJORAS
     )
-    aprobada = _approved_fichas(request.user, producto).first()
+    aprobada = _approved_fichas(request.user, producto).filter(
+        revision__ejecucion__version=version
+    ).first()
     puede_comparar = (
         Version.objects.for_user(request.user).filter(producto=producto).count()
         >= 2
@@ -826,6 +877,39 @@ def operacion_create(request, pk):
 
 
 @login_required
+@require_POST
+def operacion_confirmar_tipo(request, pk):
+    pasos = Operacion.objects.for_user(request.user)
+    version_id = get_object_or_404(pasos, pk=pk).version_id
+    with transaction.atomic():
+        version = get_object_or_404(
+            Version.objects.for_user(request.user)
+            .select_for_update()
+            .select_related("producto"),
+            pk=version_id,
+        )
+        paso = get_object_or_404(pasos.select_for_update(), pk=pk, version=version)
+        response = _reject_frozen_version(request, version)
+        if response is not None:
+            return response
+        producto = version.producto
+        oferta = sugerencia(paso, catalogo())
+        if (
+            version == _current_version(producto)
+            and oferta
+            and constant_time_compare(oferta["token"], request.POST.get("oferta", ""))
+        ):
+            paso.tipo = oferta["nombre"]
+            paso.save(update_fields=["tipo"])
+            messages.success(request, f"Tipo confirmado: {paso.tipo}")
+        else:
+            messages.error(
+                request, "No se guardó el tipo. Revisa el paso e inténtalo de nuevo."
+            )
+    return redirect("version_detail", pk=producto.pk)
+
+
+@login_required
 def operacion_edit(request, pk):
     """Edit a process step of the user's company (not its position)."""
     operacion = get_object_or_404(Operacion.objects.for_user(request.user), pk=pk)
@@ -847,7 +931,7 @@ def operacion_edit(request, pk):
     return render(
         request,
         "productos/form.html",
-        {"form": form, "heading": "Editar paso", "producto": producto},
+        {"form": form, "heading": "Editar paso", "producto": producto, "tipos": catalogo()},
     )
 
 

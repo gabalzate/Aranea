@@ -19,6 +19,16 @@ urlpatterns = [
         name="producto_expediente",
     ),
     path("<int:pk>/comparar/", views.version_compare, name="version_compare"),
+    path(
+        "<int:pk>/versiones/<int:version_pk>/modificar/",
+        views.version_modificar,
+        name="version_modificar",
+    ),
+    path(
+        "<int:pk>/versiones/<int:version_pk>/",
+        views.version_historial,
+        name="version_historial",
+    ),
     path("<int:pk>/edit/", views.producto_edit, name="producto_edit"),
     path(
         "<int:pk>/ingredientes/new/",
@@ -39,6 +49,11 @@ urlpatterns = [
         "<int:pk>/operaciones/new/",
         views.operacion_create,
         name="operacion_create",
+    ),
+    path(
+        "operaciones/<int:pk>/confirmar-tipo/",
+        views.operacion_confirmar_tipo,
+        name="operacion_confirmar_tipo",
     ),
     path(
         "operaciones/<int:pk>/edit/",

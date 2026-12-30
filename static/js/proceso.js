@@ -22,17 +22,19 @@ document.addEventListener("htmx:afterSettle", (event) => {
   if (draft.id !== "draft") return;
   const error = draft.querySelector('[aria-invalid="true"]');
   const added = event.detail.requestConfig?.elt?.id === "nuevo-paso";
-  const field = error || (added && draft.querySelector("#id_descripcion"));
+  if (!error && !added) return;
+  const steps = draft.querySelectorAll(".operacion");
+  const last = steps[steps.length - 1];
+  // Mostrar la decisión antes de saltar al siguiente paso, incluso en móvil.
+  const suggestion = last?.querySelector(".tipo-sugerido");
+  const field = error || suggestion || draft.querySelector("#id_descripcion");
   if (!field) return;
   field.focus({ preventScroll: true });
-  if (error) {
+  if (error || suggestion) {
     field.scrollIntoView({ block: "center" });
     return;
   }
 
-  // Dejar la idea sobre el recuadro; en pantallas muy bajas priorizar el cursor.
-  const ideas = draft.querySelectorAll(".operacion .idea");
-  const idea = ideas[ideas.length - 1];
-  idea?.scrollIntoView({ block: "start" });
+  last?.querySelector(".idea")?.scrollIntoView({ block: "start" });
   field.scrollIntoView({ block: "nearest" });
 });

@@ -24,6 +24,7 @@ class HomeTests(TestCase):
         self.client.logout()
         response = self.client.get(reverse("home"))
 
+        self.assertNotContains(response, reverse("producto_seguimiento"))
         self.assertContains(response, "Para productores de alimentos")
         main = response.content.decode().split("<main", 1)[1]
         self.assertIn(f'href="{reverse("login")}"', main)
@@ -85,7 +86,12 @@ class HomeTests(TestCase):
         main = response.content.decode().split("<main", 1)[1]
         for route in ("review_queue", "cribado_mesa", "ontologia_taller"):
             self.assertIn(f'href="{reverse(route)}"', main)
-        self.assertNotContains(response, reverse("producto_list"))
+        self.assertIn(f'href="{reverse("producto_seguimiento")}"', main)
+        self.assertIn("Seguimiento de productos", main)
+        # /informes/productos/ contains /productos/ but is not a customer link.
+        tracking = f'href="{reverse("producto_seguimiento")}"'
+        self.assertContains(response, tracking, count=2)
+        self.assertNotIn(reverse("producto_list"), response.content.decode().replace(tracking, ""))
         self.assertNotContains(response, "Categoría general")
         self.assertNotContains(response, "Bienvenido")
         self.assertIn("informes generados tras el análisis", main)

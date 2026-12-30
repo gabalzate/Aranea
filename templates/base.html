@@ -30,6 +30,7 @@
       {% if user.is_authenticated %}
         {% if user.is_superuser %}
           <nav class="topbar__nav" aria-label="Administración">
+            <a href="{% url 'producto_seguimiento' %}"{% if request.resolver_match.url_name == 'producto_seguimiento' %} aria-current="page"{% endif %}>Seguimiento de productos</a>
             <a href="{% url 'review_queue' %}">Revisión de informes</a>
             <a href="{% url 'cribado_mesa' %}">Mesa de cribado</a>
             <a href="{% url 'ontologia_taller' %}">Taller de ontología</a>

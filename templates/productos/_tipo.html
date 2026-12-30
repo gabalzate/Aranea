@@ -1,0 +1,5 @@
+{% if tipos %}
+  <datalist id="tipos-operacion">
+    {% for nombre in tipos %}<option value="{{ nombre }}"></option>{% endfor %}
+  </datalist>
+{% endif %}

@@ -6,6 +6,9 @@
       <p class="kicker">// CONTROL · REVISIÓN DE EVIDENCIA</p>
       <h1>Cola de revisión de informes</h1>
       <p class="lede">Ejecuciones que requieren validación antes de su publicación.</p>
+      {% if solicitudes %}
+        <a href="#solicitudes">Solicitudes en espera ({{ solicitudes.paginator.count }})</a>
+      {% endif %}
     </div>
   </header>
 
@@ -23,4 +26,32 @@
       <p class="empty-state">No hay informes pendientes de revisión.</p>
     {% endfor %}
   </div>
+
+  <section id="solicitudes">
+    <h2>Solicitudes en espera</h2>
+    {% if solicitudes %}
+      <p>Espera a que termine el diagnóstico. Cuando haya un informe para revisar, aparecerá en la cola de arriba.</p>
+      <div class="review-list">
+        {% for solicitud in solicitudes %}
+          <article class="review-card">
+            <div class="review-card__header">
+              <h3>{{ solicitud.version.producto.nombre }} · v{{ solicitud.version.numero }}</h3>
+              <span class="status-label">Diagnóstico · {{ solicitud.estado|informe_label }}</span>
+            </div>
+            <p>{{ solicitud.empresa.nombre }} · Ejecución #{{ solicitud.pk }}</p>
+            <p>{% if solicitud.estado == 'pendiente' %}El análisis aún no ha comenzado.{% else %}El análisis está en curso.{% endif %}</p>
+          </article>
+        {% endfor %}
+      </div>
+      {% if solicitudes.has_other_pages %}
+        <nav class="inline-actions" aria-label="Páginas de solicitudes en espera">
+          {% if solicitudes.has_previous %}<a href="?pagina={{ solicitudes.previous_page_number }}#solicitudes">Anterior</a>{% endif %}
+          Página {{ solicitudes.number }} de {{ solicitudes.paginator.num_pages }}
+          {% if solicitudes.has_next %}<a href="?pagina={{ solicitudes.next_page_number }}#solicitudes">Siguiente</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% else %}
+      <p class="empty-state">No hay solicitudes en espera.</p>
+    {% endif %}
+  </section>
 {% endblock %}

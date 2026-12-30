@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% load informes_labels %}
+{% block content %}
+  <header class="page-header">
+    <div class="page-header__copy">
+      <p class="kicker">// ADMINISTRACIÓN · TODAS LAS EMPRESAS</p>
+      <h1>Seguimiento de productos</h1>
+      <p class="lede">Última versión de cada producto y su diagnóstico más reciente. Los productos nuevos aparecen primero.</p>
+    </div>
+  </header>
+
+  <div class="review-list">
+    {% for producto in pagina %}
+      {% with version=producto.ultima_version.0 %}
+        <article class="review-card">
+          <div class="review-card__header">
+            <h2>{{ producto.nombre }}</h2>
+            <span class="status-label">{% if version %}Versión {{ version.numero }} · {{ version.get_estado_display }}{% else %}Sin versión{% endif %}</span>
+          </div>
+          <p>{{ producto.empresa.nombre }}</p>
+          {% if version %}
+            {% with diagnostico=version.ultimo_diagnostico.0 %}
+              {% if diagnostico %}
+                <p>Diagnóstico · Ejecución #{{ diagnostico.pk }}: <strong>{{ diagnostico.estado|informe_label }}</strong></p>
+                {% with revision=diagnostico.ultima_revision.0 %}
+                  {% if diagnostico.estado == 'pendiente' or diagnostico.estado == 'ejecutando' %}
+                    <p>Aún no hay informe para revisar. <a href="{% url 'review_queue' %}#solicitudes">Ver solicitudes en espera</a></p>
+                  {% elif revision %}
+                    <p>Revisión: {{ revision.estado|informe_label }}
+                      {% if revision.estado == 'en_cola' or revision.estado == 'en_revision' %}
+                        · <a href="{% url 'review_detail' revision.pk %}">Abrir revisión #{{ revision.pk }}</a>
+                      {% endif %}
+                    </p>
+                  {% elif diagnostico.estado == 'completada' %}
+                    <p class="record-meta">Sin revisión registrada</p>
+                  {% endif %}
+                {% endwith %}
+              {% else %}
+                <p class="record-meta">Diagnóstico: No solicitado</p>
+              {% endif %}
+            {% endwith %}
+          {% endif %}
+        </article>
+      {% endwith %}
+    {% empty %}
+      <p class="empty-state">No hay productos registrados.</p>
+    {% endfor %}
+  </div>
+  {% if pagina.has_other_pages %}
+    <nav class="inline-actions" aria-label="Páginas de productos">
+      {% if pagina.has_previous %}<a href="?pagina={{ pagina.previous_page_number }}">Anterior</a>{% endif %}
+      Página {{ pagina.number }} de {{ pagina.paginator.num_pages }}
+      {% if pagina.has_next %}<a href="?pagina={{ pagina.next_page_number }}">Siguiente</a>{% endif %}
+    </nav>
+  {% endif %}
+{% endblock %}

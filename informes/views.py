@@ -6,6 +6,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
+from django.db.models import F
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template import RequestContext, Template
@@ -23,6 +24,7 @@ from .forms import (
 )
 from .models import Aseveracion, EdicionAseveracion, EjecucionAnalisis, RevisionInforme
 from .pipeline import solicitar_diagnostico
+from .seguimiento import productos_registrados, solicitudes_en_espera
 from .tasks import enqueue_diagnosis
 
 
@@ -94,6 +96,17 @@ def execution_detail(request, pk):
 
 @superuser_required
 @require_GET
+def producto_seguimiento(request):
+    """Read-only cross-company overview, separate from scientific review."""
+    return render(
+        request,
+        "informes/seguimiento_productos.html",
+        {"pagina": productos_registrados(request.GET.get("pagina"))},
+    )
+
+
+@superuser_required
+@require_GET
 def review_queue(request):
     """List every company's active reviews, newest revision first."""
     revisiones = (
@@ -101,13 +114,21 @@ def review_queue(request):
             estado__in=(
                 RevisionInforme.Estado.EN_COLA,
                 RevisionInforme.Estado.EN_REVISION,
-            )
+            ),
+            empresa_id=F("ejecucion__empresa_id"),
+            ejecucion__empresa_id=F("ejecucion__version__empresa_id"),
+            ejecucion__version__empresa_id=F("ejecucion__version__producto__empresa_id"),
         )
         .select_related("empresa", "ejecucion__version__producto")
         .order_by("-pk")
     )
     return render(
-        request, "informes/review_queue.html", {"revisiones": revisiones}
+        request,
+        "informes/review_queue.html",
+        {
+            "revisiones": revisiones,
+            "solicitudes": solicitudes_en_espera(request.GET.get("pagina")),
+        },
     )
 
 

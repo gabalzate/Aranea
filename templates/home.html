@@ -4,6 +4,11 @@
     <section class="home-admin" aria-labelledby="home-title">
       <p class="kicker">ARANEA · {{ user.empresa.nombre }}</p>
       <h1 id="home-title">Administración</h1>
+      <a href="{% url 'producto_seguimiento' %}">
+        <h2>Seguimiento de productos</h2>
+        <p>Consulta los productos de todas las empresas, incluidos los borradores y los análisis pendientes.</p>
+        <span aria-hidden="true">→</span>
+      </a>
       <a href="{% url 'review_queue' %}">
         <h2>Revisión de informes</h2>
         <p>Revisa los informes generados tras el análisis. Los productos en borrador no aparecen aquí.</p>

@@ -110,7 +110,15 @@ class ProcesoGuiadoTests(TestCase):
         self.client.post(self.add, {"tipo": "Envasado"})
         self.version.estado = Version.Estado.CONGELADA
         self.version.save()
-        self.assertContains(self.client.get(self.hub), "Ver en solo lectura")
+        # The only permitted action creates a successor, never edits this version.
+        url = reverse("version_modificar", args=[self.version.producto_id, self.version.pk])
+        hub = self.client.get(self.hub)
+        self.assertContains(hub, "Ver en solo lectura")
+        self.assertContains(hub, "Modificar fórmula y proceso")
+        self.assertContains(hub, f'<form method="post" action="{url}">')
         page = self.client.get(self.editor, HTTP_HX_REQUEST="true")
         self.assertContains(page, "cierre del envase")
-        self.assertNotContains(page, "<form")
+        self.assertContains(page, "<form", count=1)
+        self.assertContains(page, f'<form method="post" action="{url}">')
+        self.assertNotContains(page, "Editar paso")
+        self.assertNotContains(page, 'id="nuevo-paso"')

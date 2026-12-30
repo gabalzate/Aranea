@@ -38,8 +38,14 @@
         {% if pasos|length > 3 %}<small>Y {{ pasos|length|add:"-3" }} más</small>{% endif %}
       </div>
     </div>
+    {% if version.estado == 'congelada' %}
+      <p>Modifica una copia en un nuevo borrador. La versión enviada y su análisis se conservarán.</p>
+    {% endif %}
     <div class="actions">
-      <a class="button" href="{% url 'version_detail' producto.pk %}">
+      {% if version.estado == 'congelada' %}
+        {% include 'productos/_modificar_version.html' %}
+      {% endif %}
+      <a class="button{% if not editable %} button--ghost{% endif %}" href="{% url 'version_detail' producto.pk %}">
         {% if not editable %}Ver en solo lectura{% elif ingredientes or pasos %}Continuar editando{% else %}Empezar a escribir{% endif %}
       </a>
     </div>

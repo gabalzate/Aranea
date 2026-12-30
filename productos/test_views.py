@@ -869,7 +869,7 @@ class StepDescriptionTests(ScreensTestCase):
 
 
 class StepTypeOptionalTests(ScreensTestCase):
-    """The step type is optional; ARANEA proposes it later (spec S10)."""
+    """The step type is optional; suggestions are optional too (spec S10)."""
 
     def test_step_can_be_created_with_empty_type_and_description(self):
         response = self.client.post(
@@ -888,7 +888,7 @@ class StepTypeOptionalTests(ScreensTestCase):
         self.assertEqual(operacion.empresa, self.empresa_a)
 
     def test_step_form_labels_the_type_as_optional_with_a_hint(self):
-        hint = "Puedes dejarlo vacío: ARANEA propondrá el tipo"
+        hint = "Ejemplos: Horneado o Mezclado."
         response = self.client.get(
             reverse("version_detail", args=[self.producto_a.pk])
         )
@@ -906,7 +906,7 @@ class StepTypeOptionalTests(ScreensTestCase):
             reverse("version_detail", args=[self.producto_a.pk])
         )
         self.assertContains(
-            response, "Sin clasificar: ARANEA propondrá el tipo"
+            response, "Sin clasificar"
         )
 
     def test_draft_page_shows_a_step_with_a_type_as_before(self):
@@ -1019,7 +1019,10 @@ class FrozenVersionTests(ScreensTestCase):
         self.assertContains(response, "Cacao")
         self.assertContains(response, "Tostado")
         self.assertContains(response, "Temperatura")
-        self.assertNotContains(response, "<form")
+        self.assertContains(response, "<form", count=1)
+        self.assertContains(response, reverse(
+            "version_modificar", args=[self.producto_a.pk, self.version_a.pk]
+        ))
         self.assertNotContains(response, "Solicitar análisis")
         for url in (
             reverse("ingrediente_edit", args=[self.ingrediente_a.pk]),
