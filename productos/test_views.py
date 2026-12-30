@@ -94,9 +94,9 @@ class ProductListTests(ScreensTestCase):
             response, reverse("version_detail", args=[self.producto_a.pk])
         )
 
-    def test_home_links_to_the_product_list_for_logged_in_users(self):
+    def test_home_redirects_to_the_product_list_for_logged_in_users(self):
         response = self.client.get(reverse("home"))
-        self.assertContains(response, reverse("producto_list"))
+        self.assertRedirects(response, reverse("producto_list"))
 
 
 class AnonymousAccessTests(ScreensTestCase):
@@ -215,6 +215,51 @@ class ProductoEditTests(ScreensTestCase):
         self.assertEqual(self.producto_a.nombre, "Chocolate 85%")
         self.assertEqual(self.producto_a.objetivo, "exportacion")
         self.assertEqual(self.producto_a.empresa, self.empresa_a)
+
+
+class ObjetivoProductoTests(ScreensTestCase):
+    def setUp(self):
+        super().setUp()
+        self.edit = reverse("producto_edit", args=[self.producto_a.pk])
+        self.draft = reverse("version_detail", args=[self.producto_a.pk])
+        self.data = {"nombre": "Arequipe", "categoria": "dulce"}
+
+    def test_create_only_requests_name_and_category(self):
+        url = reverse("producto_create")
+        page = self.client.get(url)
+        self.assertContains(page, 'name="nombre"')
+        self.assertContains(page, 'name="categoria"')
+        self.assertNotContains(page, "objetivo")
+        for extra in ({}, {"objetivo": "ferias"}):
+            with self.subTest(extra=extra):
+                response = self.client.post(url, self.data | extra, follow=True)
+                self.assertContains(response, "Categoría: dulce</p>")
+                self.assertNotContains(response, "Objetivo comercial")
+
+    def test_edit_shows_existing_value_and_optional_hint(self):
+        page = self.client.get(self.edit)
+        self.assertContains(page, "Objetivo comercial (opcional)")
+        self.assertContains(page, "Ejemplo: vender en supermercados locales.")
+        self.assertContains(page, 'value="tienda propia"')
+
+    def test_omission_preserves_goal_and_empty_string_clears_it(self):
+        expediente = reverse("producto_expediente", args=[self.producto_a.pk])
+        for extra, suffix in [
+            ({}, " — Objetivo comercial: tienda propia"),
+            ({"objetivo": ""}, ""),
+        ]:
+            response = self.client.post(self.edit, self.data | extra)
+            self.assertRedirects(response, self.draft)
+            for url in (self.draft, expediente):
+                self.assertContains(self.client.get(url), f"Categoría: dulce{suffix}</p>")
+
+    def test_edit_keeps_200_character_limit(self):
+        goal = "a" * 200
+        response = self.client.post(self.edit, self.data | {"objetivo": goal})
+        self.assertRedirects(response, self.draft)
+        response = self.client.post(self.edit, self.data | {"objetivo": goal + "x"})
+        self.assertContains(response, "200 caracteres")
+        self.assertContains(self.client.get(self.edit), f'value="{goal}"')
 
 
 class DraftPageTests(ScreensTestCase):
@@ -703,10 +748,10 @@ class SpanishInterfaceTests(ScreensTestCase):
     """Labels, buttons, titles and empty states are Spanish (spec S8)."""
 
     def test_home_and_header_are_in_spanish(self):
-        response = self.client.get(reverse("home"))
-        self.assertContains(response, "Bienvenido")
+        response = self.client.get(reverse("home"), follow=True)
+        self.assertContains(response, "Productos")
         self.assertContains(response, "Categoría")
-        self.assertContains(response, "Gestionar tus productos")
+        self.assertContains(response, "Nuevo producto")
         self.assertContains(response, "Cerrar sesión")
 
     def test_anonymous_home_is_in_spanish(self):

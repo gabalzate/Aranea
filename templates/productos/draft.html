@@ -18,7 +18,7 @@
     <div class="page-header__copy">
       <p class="kicker">// FICHA · FÓRMULA Y PROCESO</p>
       <h1>{{ producto.nombre }}</h1>
-      <p class="lede">Categoría: {{ producto.categoria }} — Objetivo comercial: {{ producto.objetivo }}</p>
+      <p class="lede">Categoría: {{ producto.categoria }}{% if producto.objetivo %} — Objetivo comercial: {{ producto.objetivo }}{% endif %}</p>
       {% if editable %}
         <p class="record-meta">Versión borrador {{ version.numero }} del {{ version.fecha }}</p>
       {% else %}
@@ -38,29 +38,11 @@
     </div>
   </header>
 
-  {% with ejecucion=version.ejecuciones_analisis.last %}
-    <section class="panel" id="diagnostico">
-      <div class="section-heading">
-        <h2>Diagnóstico</h2>
-        <span class="section-index">// 01 · ANÁLISIS</span>
-      </div>
-      {% if ejecucion %}
-        <p>Estado del análisis: {{ ejecucion.estado|informe_label }}</p>
-        <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
-      {% endif %}
-      {% if editable %}
-        <form method="post" action="{% url 'solicitar_diagnostico' version.pk %}">
-          {% csrf_token %}
-          <button type="submit">Solicitar análisis</button>
-        </form>
-      {% endif %}
-    </section>
-  {% endwith %}
-
+  <div class="proceso-grid">
   <section class="panel" id="ingredientes">
     <div class="section-heading">
       <h2>Ingredientes</h2>
-      <span class="section-index">// 02 · COMPOSICIÓN</span>
+      <span class="section-index">// 01 · COMPOSICIÓN</span>
     </div>
     {% if ingredientes %}
       <ul class="record-list">
@@ -95,8 +77,16 @@
             hx-post="{% url 'ingrediente_create' producto.pk %}"
             hx-target="#draft" hx-swap="outerHTML">
         {% csrf_token %}
-        {{ ingrediente_form.as_p }}
-        <button type="submit">Añadir ingrediente</button>
+        {{ ingrediente_form.non_field_errors }}
+        {{ ingrediente_form.nombre.as_field_group }}
+        <details{% if ingrediente_form.errors %} open{% endif %}>
+          <summary>Cantidad, unidad, proveedor y maquila</summary>
+          {{ ingrediente_form.cantidad.as_field_group }}
+          {{ ingrediente_form.unidad.as_field_group }}
+          {{ ingrediente_form.proveedor.as_field_group }}
+          {{ ingrediente_form.es_de_maquila.as_field_group }}
+        </details>
+        <button class="button--ghost" type="submit">Añadir ingrediente</button>
       </form>
     {% endif %}
   </section>
@@ -104,14 +94,15 @@
   <section class="panel" id="operaciones">
     <div class="section-heading">
       <h2>Pasos del proceso</h2>
-      <span class="section-index">// 03 · OPERACIONES</span>
+      <span class="section-index">// 02 · OPERACIONES</span>
     </div>
-    {% for operacion, parametro_form, pendiente in pasos %}
+    {% for operacion, parametro_form, pendiente, idea in pasos %}
       <div class="operacion">
         <h3>Paso {{ operacion.orden }}: {% if operacion.tipo %}{{ operacion.tipo }}{% else %}<em>Sin clasificar: ARANEA propondrá el tipo</em>{% endif %}</h3>
         {% if operacion.descripcion %}
           <p class="descripcion">{{ operacion.descripcion|linebreaksbr }}</p>
         {% endif %}
+        <p class="idea"><strong>Idea local no validada</strong> {{ idea }}</p>
         <p class="operation-meta">
           {% if operacion.ejecutada_por_tercero %}Ejecutada por un tercero (maquila).{% endif %}
           {% if operacion.datos_aproximados %}Datos aproximados.{% endif %}
@@ -138,13 +129,16 @@
           {% endfor %}
         </ul>
         {% if editable %}
+          <details{% if parametro_form.errors %} open{% endif %}>
+            <summary>Añadir parámetro</summary>
           <form class="nested-form" method="post" action="{% url 'parametro_create' operacion.pk %}"
                 hx-post="{% url 'parametro_create' operacion.pk %}"
                 hx-target="#draft" hx-swap="outerHTML">
             {% csrf_token %}
             {{ parametro_form.as_p }}
-            <button type="submit">Añadir parámetro</button>
+            <button type="submit">Guardar parámetro</button>
           </form>
+          </details>
           <div class="inline-actions record-list__actions">
             <form method="post" action="{% url 'operacion_move' operacion.pk 'up' %}"
                   hx-post="{% url 'operacion_move' operacion.pk 'up' %}"
@@ -173,13 +167,45 @@
       <p class="empty-state">Aún no hay pasos.</p>
     {% endfor %}
     {% if editable %}
-      <form class="nested-form" method="post" action="{% url 'operacion_create' producto.pk %}"
+      <form id="nuevo-paso" method="post" action="{% url 'operacion_create' producto.pk %}"
             hx-post="{% url 'operacion_create' producto.pk %}"
             hx-target="#draft" hx-swap="outerHTML">
         {% csrf_token %}
-        {{ operacion_form.as_p }}
-        <button type="submit">Añadir paso</button>
+        {{ operacion_form.non_field_errors }}
+        <label for="{{ operacion_form.descripcion.id_for_label }}">
+          {% if pasos %}¿Qué haces después?{% else %}¿Qué haces primero?{% endif %}
+          <br><span class="record-meta">Describe una sola acción con tus palabras. Por ejemplo: «Mezclo los ingredientes».</span>
+        </label>
+        {{ operacion_form.descripcion.errors }}
+        {{ operacion_form.descripcion }}
+        <button type="submit">+ Añadir paso</button>
+        <details{% if operacion_form.errors %} open{% endif %}>
+          <summary>Tipo, maquila y datos aproximados</summary>
+          {{ operacion_form.tipo.as_field_group }}
+          {{ operacion_form.ejecutada_por_tercero.as_field_group }}
+          {{ operacion_form.datos_aproximados.as_field_group }}
+        </details>
       </form>
     {% endif %}
   </section>
+  </div>
+
+  {% with ejecucion=version.ejecuciones_analisis.last %}
+    <section class="panel" id="diagnostico">
+      <div class="section-heading">
+        <h2>Diagnóstico</h2>
+        <span class="section-index">// 03 · ANÁLISIS</span>
+      </div>
+      {% if ejecucion %}
+        <p>Estado del análisis: {{ ejecucion.estado|informe_label }}</p>
+        <p><a href="{% url 'ejecucion_detail' ejecucion.pk %}">Ver estado del análisis</a></p>
+      {% endif %}
+      {% if editable %}
+        <form method="post" action="{% url 'solicitar_diagnostico' version.pk %}">
+          {% csrf_token %}
+          <button type="submit">Solicitar análisis</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endwith %}
 </div>

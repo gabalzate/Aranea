@@ -6,7 +6,22 @@ from productos.models import Ingrediente, Operacion, Parametro, Producto
 
 
 class ProductoForm(forms.ModelForm):
-    """Nombre, food or drink category and commercial goal (spec S4)."""
+    """Nombre and category at creation; optional commercial goal on edit."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance._state.adding:
+            del self.fields["objetivo"]
+            return
+
+        objetivo = self.fields["objetivo"]
+        objetivo.required = False
+        objetivo.label = "Objetivo comercial (opcional)"
+        objetivo.help_text = "Ejemplo: vender en supermercados locales."
+        key = self.add_prefix("objetivo")
+        if self.is_bound and key not in self.data:
+            self.data = self.data.copy()
+            self.data[key] = self.instance.objetivo
 
     class Meta:
         model = Producto
@@ -49,6 +64,7 @@ class OperacionForm(forms.ModelForm):
                 "de la descripción."
             ),
         }
+        widgets = {"descripcion": forms.Textarea(attrs={"rows": 4})}
 
 
 class ParametroForm(forms.ModelForm):

@@ -123,7 +123,7 @@ class TallerOntologiaTests(TestCase):
 
     def test_header_link_is_visible_only_to_superusers(self):
         self.client.force_login(self.user)
-        response = self.client.get(reverse("home"))
+        response = self.client.get(reverse("home"), follow=True)
         self.assertNotContains(response, "Taller de ontología")
 
         self.client.force_login(self.superuser)

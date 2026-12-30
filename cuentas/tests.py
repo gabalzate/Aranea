@@ -48,7 +48,7 @@ class HomeViewTests(TestCase):
             username="alfa", password="secreto-1", empresa=empresa
         )
         self.client.force_login(user)
-        response = self.client.get("/")
+        response = self.client.get("/", follow=True)
         self.assertContains(response, "Empresa Alfa")
 
     def test_home_never_shows_another_company_name(self):
@@ -58,7 +58,7 @@ class HomeViewTests(TestCase):
             username="alfa", password="secreto-1", empresa=empresa_a
         )
         self.client.force_login(user)
-        response = self.client.get("/")
+        response = self.client.get("/", follow=True)
         self.assertContains(response, "Empresa Alfa")
         self.assertNotContains(response, "Empresa Beta")
 
@@ -76,9 +76,13 @@ class LoginLogoutTests(TestCase):
 
     def test_login_with_valid_credentials_redirects_to_home(self):
         response = self.client.post(
-            reverse("login"), {"username": "alfa", "password": "secreto-1"}
+            reverse("login"), {"username": "alfa", "password": "secreto-1"}, follow=True
         )
-        self.assertRedirects(response, reverse("home"))
+        self.assertEqual(
+            response.redirect_chain,
+            [(reverse("home"), 302), (reverse("producto_list"), 302)],
+        )
+        self.assertContains(response, "Nuevo producto")
 
     def test_login_with_invalid_credentials_shows_error(self):
         response = self.client.post(

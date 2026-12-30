@@ -1,44 +1,80 @@
 {% extends "base.html" %}
 {% block content %}
-  <section class="hero" aria-labelledby="home-title">
-    <svg class="hero__web" viewBox="0 0 520 390" aria-hidden="true">
-      <g stroke="#2fe6a0" stroke-width="1" fill="none">
-        <path d="M260 195 260 28M260 195 452 92M260 195 490 240M260 195 408 356M260 195 142 366M260 195 34 278M260 195 66 86"/>
-        <path d="M260 28 452 92 490 240 408 356 142 366 34 278 66 86Z" opacity=".55"/>
-        <path d="M260 88 396 128 428 230 360 310 174 316 98 254 122 132Z" opacity=".35"/>
-        <path d="M260 142 342 160 360 222 320 266 210 272 158 236 172 166Z" opacity=".25"/>
-      </g>
-      <g fill="#8ff5c9">
-        <circle cx="260" cy="28" r="2.5"/><circle cx="452" cy="92" r="2.5"/>
-        <circle cx="490" cy="240" r="2.5"/><circle cx="408" cy="356" r="2.5"/>
-        <circle cx="142" cy="366" r="2.5"/><circle cx="34" cy="278" r="2.5"/>
-        <circle cx="66" cy="86" r="2.5"/>
-      </g>
-      <circle cx="260" cy="195" r="5" fill="#2fe6a0"/>
-    </svg>
-    <div class="hero__content">
-      {% if user.is_authenticated %}
-        <p class="kicker">// PORTAFOLIO · {{ user.empresa.nombre }}</p>
-        <h1 id="home-title">Bienvenido, {{ user.empresa.nombre }}</h1>
-        <p class="lede">Gestiona las fórmulas y procesos de tu empresa, <em>con su fuente al lado.</em></p>
-        <div class="readouts">
-          <div>
-            <div class="readout__label">Categoría</div>
-            <div class="readout__value">
-              {% if categorias_productos %}
-                {{ categorias_productos|join:" · " }}
-              {% else %}
-                {{ user.empresa.categoria|default:"Sin categoría registrada" }}
-              {% endif %}
-            </div>
-          </div>
-        </div>
-        <p class="actions"><a class="button" href="{% url 'producto_list' %}">Gestionar tus productos</a></p>
-      {% else %}
-        <p class="kicker">// INTELIGENCIA DE EVIDENCIA</p>
-        <h1 id="home-title">ARANEA, <em>la telaraña de evidencia.</em></h1>
-        <p class="lede">Inicia sesión para gestionar los productos, fórmulas y procesos de tu empresa.</p>
-      {% endif %}
-    </div>
-  </section>
+  {% if user.is_superuser %}
+    <section class="home-admin" aria-labelledby="home-title">
+      <p class="kicker">ARANEA · {{ user.empresa.nombre }}</p>
+      <h1 id="home-title">Administración</h1>
+      <a href="{% url 'review_queue' %}">
+        <h2>Revisión de informes</h2>
+        <p>Revisa los informes generados tras el análisis. Los productos en borrador no aparecen aquí.</p>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a href="{% url 'cribado_mesa' %}">
+        <h2>Mesa de cribado</h2>
+        <p>Evalúa los estudios y selecciona cuáles incluir como evidencia.</p>
+        <span aria-hidden="true">→</span>
+      </a>
+      <a href="{% url 'ontologia_taller' %}">
+        <h2>Taller de ontología</h2>
+        <p>Actualiza los conceptos y las relaciones que se usan para clasificar los productos.</p>
+        <span aria-hidden="true">→</span>
+      </a>
+    </section>
+  {% else %}
+    <section class="hero" aria-labelledby="home-title">
+      <div>
+        <p class="kicker">Para productores de alimentos</p>
+        <h1 id="home-title">De la fórmula <em>al informe.</em></h1>
+        <p class="lede">Registra tus productos, fórmulas y procesos. Consulta la evidencia científica que respalda cada etapa de elaboración.</p>
+        <a class="button" href="{% url 'login' %}">Iniciar sesión <span aria-hidden="true">→</span></a>
+      </div>
+
+      <svg class="hero__web" viewBox="-220 -205 440 410" aria-hidden="true">
+        <defs>
+          <radialGradient id="web-light">
+            <stop stop-color="currentColor" stop-opacity=".34"/>
+            <stop offset="1" stop-color="currentColor" stop-opacity="0"/>
+          </radialGradient>
+          <g id="web-sector">
+            <path d="M0 0V-182 M0 0 91-158 M0 0 158-91 M0 0H182"/>
+            <path id="web-thread" d="M0-180Q39-147 90-156Q104-104 156-90Q147-39 180 0"/>
+            <use href="#web-thread" transform="scale(.8)"/>
+            <use href="#web-thread" transform="scale(.6)"/>
+            <use href="#web-thread" transform="scale(.4)"/>
+            <g fill="currentColor" stroke="none">
+              <circle cy="-180" r="3"/><circle cx="72" cy="-125" r="4"/>
+              <circle cx="94" cy="-54" r="3"/><circle cy="-108" r="2"/>
+            </g>
+          </g>
+        </defs>
+        <circle r="205" fill="url(#web-light)"/>
+        <g fill="none" stroke="currentColor" stroke-opacity=".42">
+          <use href="#web-sector"/><use href="#web-sector" transform="rotate(90)"/>
+          <use href="#web-sector" transform="rotate(180)"/><use href="#web-sector" transform="rotate(270)"/>
+          <circle r="62" stroke-dasharray="2 5" stroke-width="3"/>
+        </g>
+        <g stroke="currentColor" stroke-width="2" fill="#10251b">
+          <path d="M-156-90 0 0 156-90 M0 0V153" fill="none"/>
+          <circle cx="-156" cy="-90" r="28"/><circle cx="156" cy="-90" r="28"/>
+          <circle cy="153" r="28"/>
+          <circle r="51" fill="currentColor"/>
+        </g>
+        <g fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round">
+          <path transform="translate(-156 -90)" d="M-7-15H7 M-5-15V-5L-14 12Q-15 15-11 15H11Q15 15 14 12L5-5V-15 M-8 2H8"/>
+          <path transform="translate(156 -90)" d="M-15-14H-4V-3H-15Z M4 3H15V14H4Z M-4-9H10V3 M5-2 10 3 15-2"/>
+          <path transform="translate(0 153)" d="M-11-15H4L11-8V15H-11Z M4-15V-8H11 M-5-3H5 M-5 3H5 M-5 9H1"/>
+        </g>
+        <g fill="#06130e" transform="rotate(30)">
+          <path d="M-2 35V-12H2V35Z M0-11Q-13-23 0-37Q13-23 0-11"/>
+          <path id="grain" d="M0 6Q-18 4-18-15Q-1-12 0 6M0 6Q18 4 18-15Q1-12 0 6"/>
+          <use href="#grain" y="17"/>
+        </g>
+        <g text-anchor="middle" fill="var(--ink)">
+          <text x="-156" y="-132">Fórmula</text>
+          <text x="156" y="-132">Proceso</text>
+          <text y="202">Evidencia</text>
+        </g>
+      </svg>
+    </section>
+  {% endif %}
 {% endblock %}

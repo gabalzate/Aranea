@@ -5,13 +5,45 @@
     <div class="page-header__copy">
       <p class="kicker">// EXPEDIENTE · {{ producto.nombre }}</p>
       <h1>{{ producto.nombre }}</h1>
-      <p class="lede">Categoría: {{ producto.categoria }} — Objetivo comercial: {{ producto.objetivo }}</p>
+      <p class="lede">Categoría: {{ producto.categoria }}{% if producto.objetivo %} — Objetivo comercial: {{ producto.objetivo }}{% endif %}</p>
       <p class="record-meta">Versión {{ version.numero }} del {{ version.fecha }}</p>
     </div>
-    <div class="actions">
-      <a class="button button--ghost" href="{% url 'version_detail' producto.pk %}">Fórmula y proceso</a>
-    </div>
   </header>
+
+  <section class="panel resumen-proceso">
+    <div class="section-heading">
+      <h2>Fórmula y proceso</h2>
+      <span class="section-index">{% if editable %}Borrador{% else %}Versión congelada{% endif %}</span>
+    </div>
+    <div class="proceso-grid">
+      <div>
+        <h3>Ingredientes · {{ ingredientes|length }}</h3>
+        {% for ingrediente in ingredientes|slice:":3" %}
+          <div>{{ ingrediente.nombre }}{% if ingrediente.cantidad != None %} · {{ ingrediente.cantidad }} {{ ingrediente.unidad }}{% endif %}</div>
+        {% empty %}
+          <p class="record-meta">Aún no hay ingredientes.</p>
+        {% endfor %}
+        {% if ingredientes|length > 3 %}<small>Y {{ ingredientes|length|add:"-3" }} más</small>{% endif %}
+      </div>
+      <div>
+        <h3>Pasos del proceso · {{ pasos|length }}</h3>
+        {% for paso in pasos|slice:":3" %}
+          <div><span class="section-index">{{ paso.orden }}.</span>
+            {{ paso.tipo }}{% if paso.tipo and paso.descripcion %} · {% endif %}{{ paso.descripcion|truncatechars:88 }}
+            {% if not paso.tipo and not paso.descripcion %}Sin descripción{% endif %}
+          </div>
+        {% empty %}
+          <p class="record-meta">Aún no hay pasos.</p>
+        {% endfor %}
+        {% if pasos|length > 3 %}<small>Y {{ pasos|length|add:"-3" }} más</small>{% endif %}
+      </div>
+    </div>
+    <div class="actions">
+      <a class="button" href="{% url 'version_detail' producto.pk %}">
+        {% if not editable %}Ver en solo lectura{% elif ingredientes or pasos %}Continuar editando{% else %}Empezar a escribir{% endif %}
+      </a>
+    </div>
+  </section>
 
   <div class="review-list" aria-label="Secciones del expediente">
     {% for seccion in secciones %}

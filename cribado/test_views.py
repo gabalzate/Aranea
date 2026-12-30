@@ -193,7 +193,7 @@ class MesaAccessTests(CribadoViewsTestCase):
 
         other = Client()
         other.force_login(self.user_a)
-        owner_home = other.get(reverse("home"))
+        owner_home = other.get(reverse("home"), follow=True)
         self.assertNotContains(owner_home, "Mesa de cribado")
 
     def test_superuser_can_open_mesa_and_see_requests(self):

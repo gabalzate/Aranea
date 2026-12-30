@@ -1,4 +1,6 @@
 {% extends "base.html" %}
+{% load static %}
 {% block content %}
+  <script src="{% static 'js/proceso.js' %}" defer></script>
   {% include "productos/draft.html" %}
 {% endblock %}

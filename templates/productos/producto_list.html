@@ -4,6 +4,13 @@
     <div class="page-header__copy">
       <p class="kicker">// PORTAFOLIO · PRODUCTOS</p>
       <h1>Productos</h1>
+      <p class="record-meta">
+        {% if categorias_productos %}
+          Categoría{{ categorias_productos|pluralize:"s" }} · {{ categorias_productos|join:" · " }}
+        {% else %}
+          Categoría · {{ user.empresa.categoria|default:"Sin categoría registrada" }}
+        {% endif %}
+      </p>
       <p class="lede">Fórmulas y procesos registrados por tu empresa.</p>
     </div>
     <p><a class="button" href="{% url 'producto_create' %}">Nuevo producto</a></p>

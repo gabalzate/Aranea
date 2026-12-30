@@ -437,4 +437,4 @@ class ReviewNavigationTests(InformesViewsFixtureTestCase):
         self.client.force_login(self.superuser)
         self.assertContains(self.client.get(reverse("home")), queue_url)
         self.client.force_login(self.user_a)
-        self.assertNotContains(self.client.get(reverse("home")), queue_url)
+        self.assertNotContains(self.client.get(reverse("home"), follow=True), queue_url)

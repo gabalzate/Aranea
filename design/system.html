@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ARANEA · Sistema visual</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg: #0a0a0c;
+  --panel: #121216;
+  --panel-raised: #17171c;
+  --ink: #f4f4f2;
+  --muted: #9a9aa2;
+  --line: #26262c;
+  --line-strong: #46464f;
+  --mint: #2fe6a0;
+  --mint-soft: #8ff5c9;
+  --success-led: #39d07a;
+  --success-text: #7ee2a0;
+  --danger: #ffb4ab;
+  --danger-bg: #2a1418;
+  --success-bg: #10251b;
+  --grot: "Helvetica Neue", Helvetica, Arial, sans-serif;
+  --serif: Georgia, "Times New Roman", Times, serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --content-width: 1240px;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html { min-width: 320px; background: var(--bg); }
+body { min-height: 100vh; margin: 0; background: var(--bg); color: var(--ink); font-family: var(--grot);
+  font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; }
+a { color: var(--mint-soft); text-decoration-thickness: 1px; text-underline-offset: 0.2em; }
+a:hover { color: var(--mint); }
+:focus-visible { outline: 3px solid var(--mint-soft); outline-offset: 3px; }
+::selection { background: var(--mint); color: var(--bg); }
+.site-shell { width: min(100%, var(--content-width)); margin-inline: auto; padding: 26px 40px 64px;
+  }
+.status__square, .kicker::before { display: inline-block; width: 8px; height: 8px; flex: 0 0 auto;
+  background: var(--mint); content: ""; }
+h1, h2, h3, h4, p { overflow-wrap: break-word; }
+h1, h2, h3, h4 { color: var(--ink); line-height: 1.15; }
+h1 { max-width: 24ch; margin: 0; font-family: var(--serif); font-weight: 500; font-size: clamp(2.5rem, 6vw, 4rem);
+  letter-spacing: -0.015em; line-height: 1.08; }
+h1 em, h2 em, .lede em { font-style: italic; font-weight: 500; color: var(--mint-soft); }
+h2 { margin: 0 0 18px; font-size: clamp(1.35rem, 2vw, 1.7rem); letter-spacing: -0.015em; }
+h3 { margin: 0 0 12px; font-size: 1.05rem; }
+h4 { margin: 24px 0 12px; font-size: 0.95rem; }
+p { margin: 0 0 16px; }
+.lede { max-width: 58ch; margin: 20px 0 0; color: var(--muted); font-size: 17px; line-height: 1.65;
+  }
+.meta, .record-meta { color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: 0.035em;
+  }
+.kicker { display: flex; align-items: center; gap: 10px; margin: 0 0 18px; color: var(--mint-soft);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.12em; line-height: 1.5; text-transform: uppercase;
+  }
+.actions, .inline-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  }
+.actions { margin-top: 26px; }
+button, .button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center;
+  gap: 8px; padding: 10px 17px; border: 1px solid var(--mint); border-radius: 2px; background: var(--mint);
+  color: #06130e; cursor: pointer; font-family: var(--mono); font-size: 12px; font-weight: 700; letter-spacing: 0.025em;
+  line-height: 1.25; text-align: center; text-decoration: none; transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+button:hover, .button:hover { border-color: var(--mint-soft); background: var(--mint-soft); color: #06130e;
+  }
+.button--ghost, button.button--ghost { border-color: var(--line-strong); background: transparent;
+  color: var(--mint-soft); }
+.button--ghost:hover, button.button--ghost:hover { border-color: var(--mint-soft); background: var(--panel-raised);
+  color: var(--ink); }
+.button--danger, button.button--danger { border-color: #8f5558; background: transparent; color: var(--danger);
+  }
+.button--danger:hover, button.button--danger:hover { border-color: var(--danger); background: var(--danger-bg);
+  color: var(--danger); }
+.button--small, button.button--small { min-height: 34px; padding: 7px 11px; font-size: 10px; }
+.messages { display: grid; gap: 10px; margin: 0 0 28px; padding: 0; list-style: none; }
+.messages li { padding: 13px 16px; border: 1px solid var(--line-strong); border-left: 3px solid var(--mint);
+  background: var(--panel); color: var(--ink); }
+.messages li.success { border-left-color: var(--success-led); background: var(--success-bg); color: var(--success-text);
+  }
+.messages li.error { border-left-color: var(--danger); background: var(--danger-bg); color: var(--danger);
+  }
+.panel { margin-bottom: 26px; padding: 24px; border: 1px solid var(--line); background: var(--panel);
+  }
+.panel > :last-child { margin-bottom: 0; }
+.section-heading { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: 8px 20px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 20px; }
+.section-heading h2, .section-heading h3 { margin: 0; }
+.section-index { color: var(--mint-soft); font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em;
+  }
+label { display: block; margin-bottom: 7px; color: var(--mint-soft); font-family: var(--mono); font-size: 12px;
+  letter-spacing: 0.035em; }
+textarea { min-height: 120px; line-height: 1.55; resize: vertical; }
+.helptext, .help-text { display: block; margin-top: 7px; color: var(--muted); font-size: 13px; }
+.empty-state { margin: 0; padding: 24px; border: 1px dashed var(--line-strong); color: var(--muted);
+  }
+.operacion { margin-bottom: 22px; padding: 20px; border: 1px solid var(--line); background: var(--panel-raised);
+  }
+.operacion h3 { line-height: 1.4; }
+.operacion .descripcion { color: var(--ink); }
+.operation-meta { color: var(--muted); font-size: 13px; }
+.compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.status-led { display: inline-flex; align-items: center; gap: 8px; color: var(--success-text); font-family: var(--mono);
+  font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; }
+.status-led::before { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--success-led);
+  box-shadow: 0 0 8px rgb(57 208 122 / 45%); content: ""; }
+.taller-nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px;
+  margin: 28px 0 38px; }
+.taller-nav__link { display: flex; min-height: 72px; align-items: center; gap: 10px; padding: 16px;
+  border: 1px solid var(--line-strong); border-radius: 2px; background: var(--panel); color: var(--muted);
+  font-family: var(--mono); font-size: 11px; letter-spacing: 0.045em; line-height: 1.45; text-decoration: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease; }
+.taller-nav__link::before { width: 7px; height: 7px; flex: 0 0 auto; background: var(--line-strong);
+  content: ""; }
+.taller-nav__link:hover, .taller-nav__link:focus-visible { border-color: var(--mint); background: var(--panel-raised);
+  color: var(--mint-soft); }
+.taller-nav__link:hover::before, .taller-nav__link:focus-visible::before, .taller-nav__link--active::before { background: var(--mint);
+  }
+.taller-nav__link--active, .taller-nav__link--active:hover { border-color: var(--mint); background: var(--success-bg);
+  color: var(--mint-soft); box-shadow: inset 3px 0 0 var(--mint); }
+textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line-strong);
+  border-radius: 2px; background: #0d0d10; color: var(--ink); }
+textarea:hover { border-color: var(--muted); }
+
+/* Distribución del muestrario */
+body { max-width: 1440px; margin-inline: auto; overflow-wrap: anywhere; }
+header { margin-bottom: 38px; }
+code { font-family: var(--mono); }
+.paleta { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 20px; list-style: none; padding: 0; margin: 0; }
+.paleta span { display: block; height: 44px; margin-bottom: 8px; border: 1px solid var(--line-strong); }
+.paleta code { display: block; font-size: 13px; }
+.paleta small { color: var(--muted); }
+.barras { display: flex; align-items: end; flex-wrap: wrap; gap: 14px; }
+.barras span::before { content: ""; display: block; height: 12px; background: var(--mint); }
+.barras span:nth-child(1)::before { width: 10px; }
+.barras span:nth-child(2)::before { width: 14px; }
+.barras span:nth-child(3)::before { width: 20px; }
+.barras span:nth-child(4)::before { width: 24px; }
+.barras span:nth-child(5)::before { width: 26px; }
+.barras span:nth-child(6)::before { width: 40px; }
+@media (max-width: 760px) {
+  .site-shell { padding: 20px 20px 48px; }
+  .compare-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 520px) {
+  .site-shell { padding-inline: 16px; }
+  .panel, .operacion { padding: 17px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+</style>
+</head>
+<body>
+<main class="site-shell">
+  <header>
+    <p class="kicker">ARANEA · Referencia de interfaz</p>
+    <h1>Sistema <em>visual</em></h1>
+    <p class="lede">Tema oscuro de <code>static/css/aranea.css</code>. El contenido se centra en un ancho máximo de 1240px.</p>
+  </header>
+
+  <section class="panel" id="colores">
+    <div class="section-heading">
+      <h2>Colores</h2>
+      <span class="section-index">14 variables</span>
+    </div>
+    <ul class="paleta">
+      <li><span style="background:var(--bg)"></span><code>--bg</code><small>#0a0a0c</small></li>
+      <li><span style="background:var(--panel)"></span><code>--panel</code><small>#121216</small></li>
+      <li><span style="background:var(--panel-raised)"></span><code>--panel-raised</code><small>#17171c</small></li>
+      <li><span style="background:var(--ink)"></span><code>--ink</code><small>#f4f4f2</small></li>
+      <li><span style="background:var(--muted)"></span><code>--muted</code><small>#9a9aa2</small></li>
+      <li><span style="background:var(--line)"></span><code>--line</code><small>#26262c</small></li>
+      <li><span style="background:var(--line-strong)"></span><code>--line-strong</code><small>#46464f</small></li>
+      <li><span style="background:var(--mint)"></span><code>--mint</code><small>#2fe6a0</small></li>
+      <li><span style="background:var(--mint-soft)"></span><code>--mint-soft</code><small>#8ff5c9</small></li>
+      <li><span style="background:var(--success-led)"></span><code>--success-led</code><small>#39d07a</small></li>
+      <li><span style="background:var(--success-text)"></span><code>--success-text</code><small>#7ee2a0</small></li>
+      <li><span style="background:var(--danger)"></span><code>--danger</code><small>#ffb4ab</small></li>
+      <li><span style="background:var(--danger-bg)"></span><code>--danger-bg</code><small>#2a1418</small></li>
+      <li><span style="background:var(--success-bg)"></span><code>--success-bg</code><small>#10251b</small></li>
+    </ul>
+  </section>
+
+  <div class="compare-grid">
+    <section class="panel">
+      <h2>Tipografía</h2>
+      <p class="meta">--serif · Georgia · Título de página</p>
+      <h3>Fórmula y proceso</h3>
+      <p>La mezcla incorpora los ingredientes en dos etapas.</p>
+      <p class="meta">--grot · Helvetica Neue · Cuerpo de 16px</p>
+      <h4>Datos de la operación</h4>
+      <p class="meta">--mono · ui-monospace · 12px</p>
+    </section>
+    <section class="panel">
+      <h2>Espaciado</h2>
+      <p>Las acciones se separan 10px en vertical y 14px en horizontal. El panel deja 24px por dentro y 26px debajo en escritorio.</p>
+      <div class="barras meta">
+        <span>10px</span><span>14px</span><span>20px</span>
+        <span>24px</span><span>26px</span><span>40px</span>
+      </div>
+    </section>
+  </div>
+
+  <section class="panel" id="componentes">
+    <div class="section-heading">
+      <h2>Componentes del expediente</h2>
+      <span class="section-index">Ejemplos sin guardado</span>
+    </div>
+    <div class="compare-grid">
+      <div>
+        <article class="operacion">
+          <h3>01 · Mezcla</h3>
+          <label for="descripcion">Descripción de la operación</label>
+          <textarea id="descripcion" aria-describedby="ayuda">Incorporar la avena al agua y mezclar hasta disolver los grumos.</textarea>
+          <span id="ayuda" class="helptext">El campo se puede ampliar en vertical.</span>
+        </article>
+        <p class="empty-state">Todavía no hay parámetros registrados.</p>
+      </div>
+      <div>
+        <h3>Mensajes de ejemplo</h3>
+        <ul class="messages">
+          <li>Revisa las cantidades antes de continuar.</li>
+          <li class="success">Operación guardada.</li>
+          <li class="error">No se guardó la operación. Completa la descripción.</li>
+        </ul>
+        <h3>Acciones de navegación</h3>
+        <div class="actions">
+          <a href="#colores" class="button">Ver colores</a>
+          <a href="#estados" class="button button--ghost">Ver estados</a>
+          <a href="#errores" class="button button--danger">Ver errores</a>
+        </div>
+        <p class="helptext" id="errores">Los errores usan texto claro sobre un fondo rojo oscuro.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="estados">
+    <div class="section-heading">
+      <h2>Radios, sombras y movimiento</h2>
+      <span class="status-led">Validado</span>
+    </div>
+    <p>Los campos, botones y enlaces del taller tienen un radio de 2px. El indicador circular de éxito lleva un halo de 8px. La sección activa se distingue por una franja interior de 3px.</p>
+    <nav class="taller-nav" aria-label="Secciones del sistema visual">
+      <a class="taller-nav__link" href="#colores">Colores</a>
+      <a class="taller-nav__link" href="#componentes">Componentes</a>
+      <a class="taller-nav__link taller-nav__link--active" href="#estados" aria-current="location">Estados · Sección activa</a>
+    </nav>
+    <p>Prueba el foco con Tab o pasa el puntero por los enlaces del taller. Fondo, borde y texto cambian juntos en <code>140ms ease</code>. Con movimiento reducido el cambio es inmediato.</p>
+  </section>
+</main>
+</body>
+</html>

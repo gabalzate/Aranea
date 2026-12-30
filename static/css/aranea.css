@@ -102,9 +102,10 @@ a:hover {
 }
 
 .brand__mark {
-  width: 32px;
-  height: 32px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
+  color: var(--mint);
 }
 
 .brand small {
@@ -279,24 +280,84 @@ p {
 }
 
 .hero {
-  min-height: 310px;
-  padding: 30px 0 22px;
-  overflow: hidden;
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  align-items: center;
+  gap: 3%;
+  min-height: min(70svh, 740px);
 }
 
-.hero__content {
-  position: relative;
-  z-index: 1;
+.hero h1 {
+  max-width: none;
+  font-size: clamp(2.6rem, 5.8vw, 4.9rem);
+  letter-spacing: -0.035em;
+  line-height: 1;
+}
+
+.hero h1 em {
+  display: block;
+}
+
+.hero .lede {
+  max-width: 45ch;
+  color: #bdbdc5;
+  font-size: clamp(1rem, 1.45vw, 1.15rem);
+  line-height: 1.5;
+}
+
+.hero .button {
+  min-height: 48px;
+  margin-top: 24px;
+  gap: 24px;
+  padding-inline: 22px;
+  font-size: 14px;
+}
+
+.hero .button span,
+.home-admin a span {
+  font-size: 1.5rem;
+  line-height: 1;
 }
 
 .hero__web {
-  position: absolute;
-  top: -54px;
-  right: -70px;
-  width: min(52vw, 560px);
-  height: auto;
-  opacity: 0.32;
-  pointer-events: none;
+  width: 100%;
+  max-width: 530px;
+  justify-self: center;
+  color: var(--mint);
+  font: 17px var(--mono);
+  letter-spacing: 0.05em;
+}
+
+.home-admin h1 {
+  margin-bottom: 24px;
+  font-size: clamp(2.1rem, 5vw, 3.5rem);
+}
+
+.home-admin a {
+  display: grid;
+  grid-template-columns: 32% 1fr auto;
+  align-items: center;
+  gap: 20px;
+  border-top: 1px solid var(--line-strong);
+  padding: 20px 12px;
+  text-decoration: none;
+}
+
+.home-admin a:hover,
+.home-admin a:focus-visible {
+  background: var(--panel-raised);
+}
+
+.home-admin h2 {
+  margin: 0;
+  font-size: clamp(1.15rem, 2vw, 1.55rem);
+  color: inherit;
+}
+
+.home-admin a p {
+  margin: 0;
+  color: #bdbdc5;
+  font-size: 15px;
 }
 
 .kicker {
@@ -480,6 +541,22 @@ button.button--small {
   max-width: 680px;
 }
 
+.login-header,
+.login-header .kicker {
+  justify-content: center;
+  text-align: center;
+}
+
+.login-panel {
+  max-width: 30rem;
+  margin-inline: auto;
+}
+
+.login-panel button {
+  display: flex;
+  margin-inline: auto;
+}
+
 .form-stack > p,
 .form-panel form > p,
 .panel form > p,
@@ -617,6 +694,72 @@ textarea:hover {
 
 #draft .panel {
   scroll-margin-top: 20px;
+}
+
+.resumen-proceso,
+#operaciones {
+  border-top: 3px solid var(--mint);
+}
+
+.proceso-grid {
+  display: grid;
+  align-items: start;
+  gap: 20px;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 841px) {
+  .proceso-grid {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  }
+}
+
+@media (max-width: 840px) {
+  #ingredientes {
+    margin-bottom: 0;
+  }
+}
+
+#draft summary {
+  padding: 12px 0;
+  color: var(--mint-soft);
+  font: 13px/1.5 var(--mono);
+  cursor: pointer;
+}
+
+#draft details[open] {
+  margin-bottom: 16px;
+}
+
+#draft details label {
+  margin-top: 10px;
+}
+
+#draft input[type="checkbox"] {
+  width: 24px;
+  height: 24px;
+}
+
+#draft .idea {
+  padding-left: 12px;
+  border-left: 2px solid var(--mint-soft);
+  font-size: 15px;
+}
+
+.idea strong {
+  display: block;
+  color: var(--mint-soft);
+  font: 12px/1.7 var(--mono);
+}
+
+#nuevo-paso > label {
+  font: 600 20px/1.4 var(--grot);
+  letter-spacing: normal;
+}
+
+#nuevo-paso textarea {
+  display: block;
+  margin: 12px 0;
 }
 
 .draft-actions {
@@ -1280,14 +1423,26 @@ tbody tr:hover {
   }
 
   .hero {
-    min-height: 0;
-    padding-top: 18px;
+    grid-template-columns: 1fr;
+    gap: 32px;
   }
 
   .hero__web {
-    right: -100px;
-    width: 480px;
-    opacity: 0.16;
+    max-width: 420px;
+  }
+
+  .home-admin a {
+    grid-template-columns: 1fr auto;
+    padding-inline: 0;
+    gap: 8px;
+  }
+
+  .home-admin a p {
+    grid-column: 1 / -1;
+  }
+
+  .home-admin a span {
+    grid-area: 1 / 2;
   }
 
   .page-header {

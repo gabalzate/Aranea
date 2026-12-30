@@ -1,24 +1,10 @@
 """Views for company accounts."""
 
-from django.shortcuts import render
-
-from productos.models import Producto
+from django.shortcuts import redirect, render
 
 
 def home(request):
-    """Landing page with the company's name and actual product categories."""
-    categorias_productos = []
-    if request.user.is_authenticated:
-        categorias_productos = list(
-            dict.fromkeys(
-                Producto.objects.for_user(request.user)
-                .exclude(categoria="")
-                .order_by("pk")
-                .values_list("categoria", flat=True)
-            )
-        )
-    return render(
-        request,
-        "home.html",
-        {"categorias_productos": categorias_productos},
-    )
+    """Send customers to their portfolio; keep public and admin entry points."""
+    if request.user.is_authenticated and not request.user.is_superuser:
+        return redirect("producto_list")
+    return render(request, "home.html")

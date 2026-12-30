@@ -37,6 +37,7 @@ from productos.forms import (
     ProductoForm,
 )
 from productos.models import Ingrediente, Operacion, Parametro, Producto, Version
+from productos.orientacion import idea_para_paso
 
 
 #: Shown as an error message when a form is rejected (spec S7): the data
@@ -101,13 +102,16 @@ def _render_draft(
     fragment only; plain requests receive the full page.
     """
     version = _current_version(producto)
+    ingredientes = version.ingredientes.order_by("pk")
     pasos = []
     for operacion in version.operaciones.order_by("orden", "pk"):
         form = (parametro_forms or {}).get(operacion.pk) or ParametroForm()
+        form.auto_id = f"parametro_{operacion.pk}_%s"
         pendiente = operacion.ejecutada_por_tercero and (
             operacion.parametros.filter(faltante=True).exists()
         )
-        pasos.append((operacion, form, pendiente))
+        idea = idea_para_paso(operacion, ingredientes)
+        pasos.append((operacion, form, pendiente, idea))
     is_fragment = request.headers.get("HX-Request") == "true"
     context = {
         "producto": producto,
@@ -118,7 +122,7 @@ def _render_draft(
         .filter(producto=producto)
         .count()
         >= 2,
-        "ingredientes": version.ingredientes.order_by("pk"),
+        "ingredientes": ingredientes,
         "pasos": pasos,
         "ingrediente_form": ingrediente_form or IngredienteForm(),
         "operacion_form": operacion_form or OperacionForm(),
@@ -140,6 +144,14 @@ def producto_list(request):
     for ficha in _approved_fichas(request.user):
         producto_pk = ficha.revision.ejecucion.version.producto_id
         fichas_por_producto.setdefault(producto_pk, []).append(ficha)
+    # Preserve first-seen category order without reordering the alphabetical list.
+    categorias_productos = list(
+        dict.fromkeys(
+            producto.categoria
+            for producto in sorted(productos, key=lambda p: p.pk)
+            if producto.categoria
+        )
+    )
     productos_con_fichas = [
         (producto, fichas_por_producto.get(producto.pk, []))
         for producto in productos
@@ -150,6 +162,7 @@ def producto_list(request):
         {
             "productos": productos,
             "productos_con_fichas": productos_con_fichas,
+            "categorias_productos": categorias_productos,
         },
     )
 
@@ -514,6 +527,9 @@ def producto_expediente(request, pk):
         {
             "producto": producto,
             "version": version,
+            "editable": version.estado == Version.Estado.BORRADOR,
+            "ingredientes": version.ingredientes.order_by("pk"),
+            "pasos": version.operaciones.order_by("orden", "pk"),
             "secciones": [
                 diagnostico,
                 composicion,
